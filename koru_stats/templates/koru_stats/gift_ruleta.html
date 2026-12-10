@@ -93,12 +93,23 @@
   #naves { position: fixed; inset: 0; z-index: -1; overflow: hidden; pointer-events: none; }
   #naves img {
     position: absolute; opacity: 0; filter: saturate(.75) contrast(.9);
+    height: auto; aspect-ratio: 1 / 1; object-fit: cover;
     will-change: transform, opacity;
+  }
+  /* ★ (0.75.2) Los renders de EVE traen un fondo de nebulosa cuadrado. El
+     contraste lo lleva a negro, con «screen» el negro desaparece contra el cielo y la nave flota; la máscara funde los
+     bordes para que no quede ninguna esquina. */
+  #naves img.nave {
+    mix-blend-mode: screen; filter: contrast(1.8) brightness(.7) saturate(.9);
+    -webkit-mask-image: radial-gradient(closest-side, #000 50%, transparent 95%);
+            mask-image: radial-gradient(closest-side, #000 50%, transparent 95%);
   }
   /* Las caras, redondas y con aro: un retrato cuadrado flotando parece un
      cromo pegado, y redondo parece que forma parte del cielo. */
   #naves img.cara  { border-radius: 50%; border: 3px solid rgba(245,194,66,.5); }
-  #naves img.marca { filter: saturate(1) contrast(1.05) drop-shadow(0 0 18px rgba(225,29,72,.35)); }
+  #naves img.logo { border-radius: 50%; filter: saturate(1) contrast(1.05);
+                    -webkit-mask-image: radial-gradient(closest-side, #000 78%, transparent 100%);
+                            mask-image: radial-gradient(closest-side, #000 78%, transparent 100%); }
   @keyframes cruzar {
     0%   { opacity: 0;   transform: translate(var(--x0), var(--y0)) rotate(var(--g0)) scale(var(--s)); }
     12%  { opacity: .20; }
@@ -891,8 +902,8 @@ ruedas lo compartan: un solo id, referenciado desde las dos.
       const ceoId  = {{ ceo_id|default:"null" }};
       // El logo y el CEO van dos veces: son los que dan el sello de la casa.
       if (corpId) {
-        pozo.push({ src: "https://images.evetech.net/corporations/" + corpId + "/logo?size=256", clase: "marca" });
-        pozo.push({ src: "https://images.evetech.net/corporations/" + corpId + "/logo?size=256", clase: "marca" });
+        pozo.push({ src: "https://images.evetech.net/corporations/" + corpId + "/logo?size=256", clase: "logo" });
+        pozo.push({ src: "https://images.evetech.net/corporations/" + corpId + "/logo?size=256", clase: "logo" });
       }
       if (ceoId) {
         pozo.push({ src: "https://images.evetech.net/characters/" + ceoId + "/portrait?size=512", clase: "cara" });

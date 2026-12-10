@@ -3,6 +3,15 @@
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 Versionado semántico, con el `0.x` indicando que la API interna puede moverse.
 
+## [0.75.2] — 2026-12-10
+
+### Corregido
+
+- Ruleta: el logo de la corp del fondo salía aplastado y con bordes rojos
+  (compartía clase con la franja de la tira de nombres).
+- Ruleta: los renders de las naves del fondo ya no son cuadros negros: el
+  negro se funde con el cielo y los bordes se difuminan.
+
 ## [0.75.1] — 2026-12-10
 
 ### Corregido
