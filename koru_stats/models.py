@@ -1332,6 +1332,9 @@ class GiftContribution(models.Model):
     sin_main            = models.BooleanField(default=False, help_text="El donante no resuelve a ningun main")
     nave_fiteada        = models.BooleanField(
         default=False, help_text="Nave montada con módulos en el mismo contrato: valor conjunto casco + fiteo")
+    titulo              = models.CharField(
+        max_length=200, blank=True, default="",
+        help_text="Lo que el donante escribió en la descripción del contrato")
     aviso               = models.CharField(max_length=250, blank=True, default="")
 
     # ★ Llego al PERSONAJE de alguien (el CEO), no a la corp. A esa persona le

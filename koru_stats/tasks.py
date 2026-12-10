@@ -3180,6 +3180,7 @@ def rebuild_moon_tax_ledger(period=None):
 
 JITA_STATION_ID = 60003760          # Jita IV - Moon 4 - Caldari Navy Assembly Plant
 CATEGORIA_BLUEPRINT = 9
+CATEGORIA_SKIN = 91       # SDE: SKINs — siempre a mano, como pide el CEO
 # Lo que puede ir fiteado en una nave: módulos (y rigs), munición, drones,
 # subsistemas y cazas.
 CATEGORIAS_FITEO = {7, 8, 18, 32, 87}
@@ -3296,15 +3297,22 @@ def _valorar_item(campaign, tid, cantidad, es_bpc, categoria, mercado, average_p
     if categoria == CATEGORIA_BLUEPRINT:
         return (None, "", True, "blueprint")
 
+    # ★ (0.74) Cuando Jita no sostiene el precio —sin órdenes, mercado vacío,
+    # spread enorme, precio disparatado— se usa la media de ESI (lo que se paga
+    # de media en todo New Eden), marcada como «media_esi». Antes solo las
+    # naves; los Dark Blood y compañía se quedaban en «valorar a mano». Sin
+    # media de ESI (abisales, caducados, SKINs) sigue siendo a mano.
+    def _o_media(motivo, precio=None, fuente=""):
+        if categoria != CATEGORIA_SKIN and average_price and float(average_price) > 0:
+            return (float(average_price), "media_esi", False, "")
+        return (precio, fuente, True, motivo)
+
+    if categoria == CATEGORIA_SKIN:
+        return (None, "", True, "skin")
+
     m = mercado.get(int(tid))
     if not m or not m.get("ordenes"):
-        # ★ (0.72) Las capitales no pueden entrar en highsec: en Jita no hay
-        # órdenes y nunca las habrá. Para una NAVE se usa la media de ESI
-        # (todo New Eden), marcada como tal; el director la corrige a mano
-        # si no le vale.
-        if categoria == CATEGORIA_NAVE and average_price and float(average_price) > 0:
-            return (float(average_price), "media_esi", False, "")
-        return (None, "", True, "sin_ordenes")
+        return _o_media("sin_ordenes")
 
     sell = m.get("percentil") if campaign.usar_percentil else m.get("sell_min")
     sell = sell or m.get("sell_min") or 0
@@ -3316,7 +3324,7 @@ def _valorar_item(campaign, tid, cantidad, es_bpc, categoria, mercado, average_p
         precio, fuente = sell, ("percentil" if campaign.usar_percentil else "jita_sell")
 
     if not precio:
-        return (None, "", True, "sin_precio")
+        return _o_media("sin_precio")
 
     # ★ NAVES: a precio de Jita, como pidió el CEO (bitácora de Navidad
     # 2026). Los filtros de abajo están pensados para mercancía a granel; un
@@ -3328,13 +3336,13 @@ def _valorar_item(campaign, tid, cantidad, es_bpc, categoria, mercado, average_p
 
     # El precio unitario no aguanta la cantidad regalada
     if m.get("volumen") is not None and cantidad > max(m["volumen"], 0):
-        return (precio, fuente, True, "volumen_corto")
+        return _o_media("volumen_corto", precio, fuente)
 
     # Mercado iliquido: el spread delata que ese precio no es real
     if sell and buy:
         spread = (sell - buy) / sell * 100 if sell else 0
         if spread > float(campaign.spread_max_pct):
-            return (precio, fuente, True, "spread")
+            return _o_media("spread", precio, fuente)
 
     # Se desvia mucho de lo que dice la ESI -> que lo mire alguien
     if average_price:
@@ -3342,7 +3350,7 @@ def _valorar_item(campaign, tid, cantidad, es_bpc, categoria, mercado, average_p
         if ref > 0:
             desv = abs(precio - ref) / ref * 100
             if desv > float(campaign.desviacion_max_pct):
-                return (precio, fuente, True, "desviacion")
+                return _o_media("desviacion", precio, fuente)
 
     return (precio, fuente, False, "")
 
@@ -3364,7 +3372,7 @@ def _valorar_item(campaign, tid, cantidad, es_bpc, categoria, mercado, average_p
 SQL_CONTRATOS_REGALO = """
     SELECT c.id, c.contract_id, c.issuer_name_id, c.assignee_id, c.acceptor_name_id,
            c.price, c.reward, c.volume, c.contract_type, c.status,
-           c.start_location_id, c.date_issued, c.date_accepted
+           c.start_location_id, c.date_issued, c.date_accepted, c.title
     FROM corptools_corporatecontract c
     JOIN (
         SELECT contract_id, MIN(id) AS rid
@@ -3409,7 +3417,7 @@ SQL_CONTRATOS_REGALO_PERSONAL = """
     SELECT c.id, c.contract_id, c.issuer_id AS issuer_name_id, c.assignee_id,
            c.acceptor_id AS acceptor_name_id,
            c.price, c.reward, c.volume, c.contract_type, c.status,
-           c.start_location_id, c.date_issued, c.date_accepted
+           c.start_location_id, c.date_issued, c.date_accepted, c.title
     FROM corptools_contract c
     JOIN corptools_characteraudit cau ON cau.id = c.character_id
     JOIN eveonline_evecharacter    ec ON ec.id  = cau.character_id
@@ -3748,7 +3756,14 @@ def sync_gift_contributions(campaign_id=None):
     # --- 5. Contratos -> aportaciones --------------------------------------
     for c in contratos:
         fuente_key = "c:%s" % int(c["contract_id"])
+        # ★ (0.74) Lo que el donante escribió en el contrato («regalo de
+        # Navidad», «pago del tax»…) dice más que su número. Es un dato, no
+        # una valoración: se rellena también en lo ya cerrado.
+        titulo = (c.get("title") or "").strip()[:200]
         if fuente_key in cerradas and fuente_key not in revalorar:
+            if titulo:
+                GiftContribution.objects.filter(
+                    campaign=campaign, fuente_key=fuente_key, titulo="").update(titulo=titulo)
             continue
 
         es_personal = c["_personal"]
@@ -3831,7 +3846,7 @@ def sync_gift_contributions(campaign_id=None):
         elif nave_fiteada:
             avisos.append("nave con módulos: posiblemente fiteada, valor conjunto casco + fiteo")
         if hay_media_esi:
-            avisos.append("capital sin mercado en Jita: valorada a la media de ESI")
+            avisos.append("hay objetos sin mercado fiable en Jita: valorados a la media de ESI")
         if recompensa:       avisos.append("incluye %s ISK en el contrato" % f"{recompensa:,.0f}".replace(",", "."))
         if main_id is None:  avisos.append("el donante no resuelve a ningun main")
         if (c["contract_type"] or "") != "item_exchange":
@@ -3842,7 +3857,7 @@ def sync_gift_contributions(campaign_id=None):
             GiftContribution.objects.filter(campaign=campaign, fuente_key=fuente_key).update(
                 valor_estimado=valor_total, valor_fuente=campaign.precio_modo,
                 valor_consultado_en=timezone.now(), requiere_valoracion=hay_que_valorar,
-                nave_fiteada=nave_fiteada, aviso="; ".join(avisos)[:250])
+                nave_fiteada=nave_fiteada, aviso="; ".join(avisos)[:250], titulo=titulo)
             obj = GiftContribution.objects.get(campaign=campaign, fuente_key=fuente_key)
             obj.items.all().delete()
             GiftContributionItem.objects.bulk_create(
@@ -3881,6 +3896,7 @@ def sync_gift_contributions(campaign_id=None):
                 "sin_main":       main_id is None,
                 "personal":       es_personal,
                 "nave_fiteada":   nave_fiteada,
+                "titulo":         titulo,
                 "aviso":          "; ".join(avisos)[:250],
             },
         )

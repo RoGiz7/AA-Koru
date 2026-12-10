@@ -3,6 +3,23 @@
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 Versionado semántico, con el `0.x` indicando que la API interna puede moverse.
 
+## [0.74.0] — 2026-12-10
+
+### Cambiado
+
+- Regalos: lo que Jita no sostiene (sin órdenes, spread, volumen corto,
+  precio anómalo) se valora a la **media de ESI**, no solo las naves. Sigue a
+  mano lo que no tiene media (abisales, caducados) y siempre los SKINs y BPCs.
+- Regalos: los códigos internos (`sin_ordenes`, `percentil`, `media_esi`…)
+  salen en palabras.
+- Mi aportación: el piloto ve su estado («cuenta para la fiesta», «pendiente de
+  validar») en vez de la nota interna para la dirección.
+- Sorteos: «Abrir» y «Volver» con más contraste.
+- Regalos: se guarda el **título del contrato** (lo que escribió el donante) y
+  sale en vez del número, para ver de un vistazo si dice que es para la fiesta.
+  Migración 0066.
+- Mi aportación: «Dónde aportar» no enseña un destinatario que no acepta nada.
+
 ## [0.73.0] — 2026-12-10
 
 ### Añadido

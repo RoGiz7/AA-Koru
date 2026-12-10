@@ -131,7 +131,7 @@
                                     {% if a.origen == "isk" %}
                                         <span class="badge bg-warning text-dark"><i class="fas fa-coins me-1"></i>ISK</span>
                                     {% else %}
-                                        <span class="badge bg-info text-dark"><i class="fas fa-box-open me-1"></i>contrato #{{ a.contract_id }}</span>
+                                        <span class="badge bg-info text-dark" title="contrato #{{ a.contract_id }}"><i class="fas fa-box-open me-1"></i>{% if a.titulo %}«{{ a.titulo }}»{% else %}contrato #{{ a.contract_id }}{% endif %}</span>
                                     {% endif %}
                                     {% if a.estado == "validada" %}
                                         <span class="badge bg-success">Validada</span>
@@ -165,9 +165,9 @@
                                     {% if i.ensamblada %}<span class="badge bg-danger">montada</span>{% endif %}
                                     —
                                     {% if i.requiere_valoracion %}
-                                        <span class="marcado">sin precio fiable ({{ i.motivo }})</span>
+                                        <span class="marcado">sin precio fiable ({{ i.motivo|motivo_precio }})</span>
                                     {% else %}
-                                        {{ i.valor_linea|rkisk }} <span class="opacity-50">{{ i.precio_fuente }}</span>
+                                        {{ i.valor_linea|rkisk }} <span class="opacity-50">{{ i.precio_fuente|fuente_precio }}</span>
                                     {% endif %}
                                 </div>
                                 {% endfor %}

@@ -94,12 +94,12 @@
         <div class="col-12">
             <div class="aa-callout aa-callout-info">
                 <strong>Dónde aportar:</strong>
-                {% for d in g.destinos %}
+                {% for d in g.destinos %}{% if d.acepta_contratos or d.acepta_isk %}
                     <span class="badge bg-secondary">{{ d.entity_name|default:d.entity_id }}</span>
                     {% if d.acepta_contratos %}<span class="small">contrato de ítems</span>{% endif %}
                     {% if d.acepta_isk %}<span class="small">· donación de ISK</span>{% endif %}
                     {% if d.expected_location_name %}<span class="small text-muted">· en {{ d.expected_location_name }}</span>{% endif %}
-                {% endfor %}
+                {% endif %}{% endfor %}
                 <div class="small text-muted mt-1">
                     La ventana va del {{ g.campaign.ventana_desde|date:"d/m/Y" }} al {{ g.campaign.ventana_hasta|date:"d/m/Y" }}.
                     Se detecta solo: no hace falta avisar a nadie.
@@ -133,7 +133,7 @@
                                         {% if a.reason %}<span class="text-muted small">«{{ a.reason }}»</span>{% endif %}
                                     {% else %}
                                         <i class="fas fa-box-open text-info me-1"></i>Contrato
-                                        <span class="text-muted small">#{{ a.contract_id }}</span>
+                                        {% if a.titulo %}<span class="small">«{{ a.titulo }}»</span>{% else %}<span class="text-muted small">#{{ a.contract_id }}</span>{% endif %}
                                     {% endif %}
                                     {% if a.donante_name and a.donante_name != g.main.character_name %}
                                         <span class="badge bg-dark">vía {{ a.donante_name }}</span>
@@ -154,7 +154,18 @@
                                         <span class="badge bg-secondary">Detectada</span>
                                     {% endif %}
                                 </td>
-                                <td class="small text-muted">{{ a.aviso }}</td>
+                                <td class="small text-muted">
+                                    {% if a.estado == "validada" %}
+                                        Cuenta para la fiesta.
+                                    {% elif a.estado == "revisar" %}
+                                        Pendiente de validar por la dirección.
+                                    {% else %}
+                                        Detectada: cuenta para la fiesta.
+                                    {% endif %}
+                                    {% if a.requiere_valoracion and a.valor_ajustado is None %}
+                                        Algún objeto se valora a mano.
+                                    {% endif %}
+                                </td>
                             </tr>
                             {% for i in a.items.all %}
                             <tr>
@@ -173,9 +184,9 @@
                                 </td>
                                 <td colspan="2" class="small text-muted">
                                     {% if i.requiere_valoracion %}
-                                        lo valora un director ({{ i.motivo }})
+                                        se valora a mano ({{ i.motivo|motivo_precio }})
                                     {% else %}
-                                        {{ i.precio_fuente }}
+                                        {{ i.precio_fuente|fuente_precio }}
                                     {% endif %}
                                 </td>
                             </tr>
@@ -191,9 +202,10 @@
                 </div>
             </div>
             <div class="small text-muted mt-2">
-                El valor sale del mercado de Jita en el momento en que se detectó la aportación, y una vez
-                validada ya no cambia. Lo que el mercado no sostiene —un BPC, algo sin órdenes— lo valora
-                un director a mano.
+                El valor sale del mercado de Jita. Lo que en Jita no tiene un precio fiable —las capitales,
+                algunos módulos de facción— se valora a la media de ESI, lo que se paga en todo New Eden.
+                Lo que no se puede valorar solo —un SKIN, un BPC— lo valora la dirección a mano, y ese
+                valor ya no cambia.
             </div>
         </div>
     </div>

@@ -13,6 +13,36 @@ def rknum(value):
         return value
 
 
+_FUENTES_PRECIO = {
+    "percentil": "Jita",
+    "jita_sell": "Jita",
+    "jita_buy":  "Jita (compra)",
+    "media_esi": "media de ESI",
+}
+_MOTIVOS_PRECIO = {
+    "bpc":           "copia de blueprint",
+    "blueprint":     "blueprint",
+    "skin":          "SKIN",
+    "sin_ordenes":   "sin mercado en Jita",
+    "sin_precio":    "sin precio en Jita",
+    "volumen_corto": "poco volumen en Jita",
+    "spread":        "mercado poco fiable",
+    "desviacion":    "precio de Jita anómalo",
+}
+
+
+@register.filter
+def fuente_precio(value):
+    """De dónde salió un precio, en palabras (regalos)."""
+    return _FUENTES_PRECIO.get(value or "", value or "")
+
+
+@register.filter
+def motivo_precio(value):
+    """Por qué un objeto se valora a mano, en palabras (regalos)."""
+    return _MOTIVOS_PRECIO.get(value or "", value or "")
+
+
 @register.filter
 def rkisk(value):
     """ISK con sufijo legible estilo EVE. Ej: 1234567890 → 1.23 B"""
