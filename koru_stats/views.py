@@ -6526,6 +6526,8 @@ def gift_sorteo(request, pk):
         "r": r,
         "campaign": r.campaign,
         "entrants": r.entrants.all().order_by("-papeletas", "main_name"),
+        "excluidos": r.excluidos or [],
+        "excluidos_ids": [int(x.get("id", 0)) for x in (r.excluidos or [])],
         "prizes": r.prizes.all().order_by("orden", "id"),
         "draws": r.draws.all().order_by("orden"),
         "preview": preview,
@@ -6594,9 +6596,21 @@ def gift_sorteo_accion(request, pk):
             if e and not r.editable:
                 raise ValueError("El roster solo se toca en borrador")
             if e:
-                nombre = e.main_name
+                nombre = e.main_name or str(e.main_char_id)
+                if not any(int(x.get("id", 0)) == int(e.main_char_id) for x in (r.excluidos or [])):
+                    r.excluidos = list(r.excluidos or []) + [{"id": int(e.main_char_id), "nombre": nombre}]
+                    r.save(update_fields=["excluidos"])
                 e.delete()
-                messages.info(request, f"Fuera del roster: {nombre}.")
+                messages.info(request, f"Fuera del roster: {nombre}. Sus regalos siguen entrando en la bolsa, "
+                                       "y «Fijar roster» ya no lo vuelve a meter.")
+
+        elif accion == "excluido_devolver":
+            if not r.editable:
+                raise ValueError("El roster solo se toca en borrador")
+            cid = int(request.POST.get("char_id") or 0)
+            r.excluidos = [x for x in (r.excluidos or []) if int(x.get("id", 0)) != cid]
+            r.save(update_fields=["excluidos"])
+            messages.info(request, "Vuelve a contar: entrará la próxima vez que pulses «Fijar roster».")
 
         # --- premios --------------------------------------------------------
         elif accion == "premio_exclusivo":

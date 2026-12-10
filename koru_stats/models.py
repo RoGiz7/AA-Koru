@@ -1524,6 +1524,13 @@ class Raffle(models.Model):
         help_text="Todos los nombres reciben regalo y ningún regalo se queda sin dueño. Hacen falta "
                   "al menos tantos regalos como nombres; si sobran, a algunos les tocan dos. "
                   "Con esto activo no se usan papeletas ni «repetir ganador»")
+    # ★ (0.76) Quitados a mano. Sin esto, volver a pulsar «Fijar roster» los
+    # metía otra vez. Sus regalos SÍ entran en la bolsa: la bolsa va por el
+    # rango del donante, no por quién juega.
+    excluidos = models.JSONField(
+        default=list, blank=True,
+        help_text="Quitados a mano del roster: [{id, nombre}]. «Fijar roster» ya no los vuelve a "
+                  "meter; sus regalos sí entran en la bolsa")
 
     # Limpieza demostrable
     semilla      = models.CharField(max_length=64, blank=True, default="",

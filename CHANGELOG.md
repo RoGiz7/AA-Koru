@@ -3,6 +3,16 @@
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 Versionado semántico, con el `0.x` indicando que la API interna puede moverse.
 
+## [0.76.0] — 2026-12-10
+
+### Añadido
+
+- Sorteos: **quitar a alguien de una ruleta** se recuerda. «Fijar roster» ya
+  no lo vuelve a meter, sale como «quitado» en la vista previa y en una lista
+  con «devolver». Sus regalos siguen entrando en la bolsa. Meterlo a mano
+  deshace el quitar. Migración 0067.
+- Sorteos: el botón «Quitar» se ve y pide confirmación.
+
 ## [0.75.2] — 2026-12-10
 
 ### Corregido

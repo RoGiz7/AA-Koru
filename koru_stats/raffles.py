@@ -496,6 +496,7 @@ def fijar_roster(raffle, candidatos, usuario=None, reemplazar=True):
         if reemplazar:
             raffle.entrants.filter(origen=RaffleEntrant.ORIGEN_FILTRO).delete()
         manuales = set(raffle.entrants.values_list("main_char_id", flat=True))
+        fuera = {int(x.get("id", 0)) for x in (raffle.excluidos or [])}
         nuevos = [
             RaffleEntrant(
                 raffle=raffle, main_char_id=c["main_char_id"], main_name=c["main_name"],
@@ -504,7 +505,8 @@ def fijar_roster(raffle, candidatos, usuario=None, reemplazar=True):
                 rango_nombre=c.get("rango_nombre", ""), valor_aportado=c.get("valor", 0),
                 anadido_por=usuario,
             )
-            for c in candidatos if c["main_char_id"] not in manuales
+            for c in candidatos
+            if c["main_char_id"] not in manuales and int(c["main_char_id"]) not in fuera
         ]
         RaffleEntrant.objects.bulk_create(nuevos)
     return len(nuevos)
@@ -656,6 +658,10 @@ def anadir_por_nombre(raffle, nombre, motivo, papeletas=1, usuario=None):
             "anadido_por": usuario,
         },
     )
+    # Meterlo a mano deshace un «quitar» anterior
+    if any(int(x.get("id", 0)) == int(char_id) for x in (raffle.excluidos or [])):
+        raffle.excluidos = [x for x in raffle.excluidos if int(x.get("id", 0)) != int(char_id)]
+        raffle.save(update_fields=["excluidos"])
     return obj, creado, (not en_auth)
 
 

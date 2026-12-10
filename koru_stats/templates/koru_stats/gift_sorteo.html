@@ -208,8 +208,10 @@
                         <table class="table table-sm mb-0">
                             <tbody>
                             {% for p in preview|slice:":60" %}
-                            <tr>
-                                <td>{{ p.main_name }}</td>
+                            <tr{% if p.main_char_id in excluidos_ids %} class="opacity-50"{% endif %}>
+                                <td>{{ p.main_name }}
+                                    {% if p.main_char_id in excluidos_ids %}<span class="badge bg-danger">quitado</span>{% endif %}
+                                </td>
                                 <td><span class="badge bg-secondary">{{ p.rango_nombre }}</span></td>
                                 <td class="text-end">{{ p.valor|rkisk }}</td>
                             </tr>
@@ -278,7 +280,8 @@
                                 {% csrf_token %}
                                 <input type="hidden" name="accion" value="entrante_quitar">
                                 <input type="hidden" name="entrant" value="{{ e.pk }}">
-                                <button class="btn btn-sm btn-link text-danger p-0">quitar</button>
+                                <button class="btn btn-sm btn-outline-danger py-0"
+                                        onclick="return confirm('¿Quitar a {{ e.main_name|escapejs }} de esta ruleta? Sus regalos siguen entrando en la bolsa.')">Quitar</button>
                             </form>
                             {% endif %}
                         </td>
@@ -288,6 +291,20 @@
                     {% endfor %}
                     </tbody>
                 </table>
+                {% if excluidos %}
+                <div class="p-2 border-top small">
+                    <span class="text-muted">Quitados a mano (sus regalos sí van a la bolsa):</span>
+                    {% for x in excluidos %}
+                    <form method="post" action="{% url 'koru_stats:gift_sorteo_accion' r.pk %}" class="d-inline">
+                        {% csrf_token %}
+                        <input type="hidden" name="accion" value="excluido_devolver">
+                        <input type="hidden" name="char_id" value="{{ x.id }}">
+                        <span class="badge bg-dark">{{ x.nombre }}</span>{% if r.editable %}<button
+                            class="btn btn-sm btn-link p-0 me-2" title="Que vuelva a contar">devolver</button>{% endif %}
+                    </form>
+                    {% endfor %}
+                </div>
+                {% endif %}
             </div>
         </div>
     </div>
