@@ -416,6 +416,32 @@ def preview_roster(campaign, spec=None):
     return out
 
 
+def nombre_regalo(a):
+    """
+    Lo que se canta en la ruleta: el objeto gordo del contrato, no «Regalo de X».
+
+    ★ (0.77) Con «Regalo de …» la rueda enseñaba doce veces «Regalo d…» y el
+    ganador no sabía qué se llevaba hasta abrir el contrato. «Naglfar fiteada y
+    23 más» se entiende desde el fondo de la sala. Quién lo regaló sigue en
+    `donante_name` y sale en el foco del ganador.
+    """
+    gordo = a.items.order_by("-valor_linea").first()
+    n = a.items.count()
+    if gordo:
+        base = gordo.type_name or "Regalo"
+        if n == 1 and (gordo.quantity or 0) > 1:
+            base = f"{gordo.quantity:,}× {base}".replace(",", ".")
+        if a.nave_fiteada and gordo.category_id == 6:
+            base += " fiteada"
+        if n > 1:
+            base += f" y {n - 1} más"
+        return base[:200]
+    v = float(a.reward or a.valor_final or 0)
+    if v:
+        return (f"{v / 1e9:.2f} B ISK" if v >= 1e9 else f"{v / 1e6:.0f} M ISK").replace(".", ",")
+    return f"Regalo de {a.main_name or a.donante_name}"[:200]
+
+
 def _rango_de(valor, tiers):
     """El mismo cálculo que `preview_roster`: el último tramo cuyo umbral se alcanza."""
     rango = None
@@ -471,7 +497,7 @@ def bolsa_por_rango(raffle):
         orden += 1
         RafflePrize.objects.create(
             raffle=raffle, origen=RafflePrize.ORIGEN_APORTACION, contribution=a,
-            descripcion=f"Regalo de {a.main_name or a.donante_name}",
+            descripcion=nombre_regalo(a),
             valor=a.valor_final, donante_name=a.main_name or a.donante_name,
             type_id=(gordo.type_id if gordo else None), orden=orden)
         anadidos += 1

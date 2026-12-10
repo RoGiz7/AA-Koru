@@ -180,6 +180,8 @@
   .foco-premio img { width: clamp(64px, 13vh, 128px); height: clamp(64px, 13vh, 128px); border-radius: 12px; }
   .foco-premio .nom { font-size: clamp(1.3rem, 4.2vh, 2.8rem); font-weight: 800; color: var(--oro); }
   .foco-premio .val { color: var(--suave); font-size: clamp(.9rem, 2.2vh, 1.4rem); }
+  .foco-de { margin-top: .7rem; color: var(--suave); font-size: clamp(.9rem, 2.2vh, 1.3rem); }
+  .foco-de b { color: var(--texto); }
   .foco-pista { margin-top: 1.6rem; color: var(--suave); font-size: .85rem; opacity: .6; }
   .final-titulo { font-size: clamp(2rem, 6.5vh, 4.4rem); font-weight: 900; color: var(--oro); margin-top: .4rem; }
   .final-rejilla { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: .8rem;
@@ -534,6 +536,7 @@ ruedas lo compartan: un solo id, referenciado desde las dos.
       '<div class="foco-se-lleva">se lleva</div>' +
       '<div class="foco-premio">' + render + '<div><div class="nom">' + escapar(t.premio) + '</div>' +
         (t.valor ? '<div class="val">' + formatearIsk(t.valor) + ' ISK</div>' : '') + '</div></div>' +
+      (t.donante ? '<div class="foco-de">regalo de <b>' + escapar(t.donante) + '</b></div>' : '') +
       '<div class="foco-pista">Espacio para seguir</div>';
     $("foco").classList.add("ver");
     focoAbierto = true;
@@ -625,13 +628,26 @@ ruedas lo compartan: un solo id, referenciado desde las dos.
     // es otra persona.
     if (kNombre < 0) kNombre = nombres.findIndex((x) => x.id === t.ganador_id);
 
-    const T_PREMIO = premiosEnRueda ? 3100 : 600;   // cuándo se canta el premio
+    // ★ (0.77) Con más de 12 premios la rueda se quedaba quieta de adorno. Ahora
+    // en cada tirada se pinta una rueda de 12 con el que toca y 11 de los que
+    // quedan, y gira de verdad hasta el suyo.
+    let ruedaP = null, kRueda = -1;
+    if (premiosEnRueda) {
+      ruedaP = entradasPremio; kRueda = kPremio < 0 ? 0 : kPremio;
+    } else if (kPremio >= 0) {
+      const resto = mezclar(entradasPremio.filter((e, j) => !e.dado && j !== kPremio))
+        .slice(0, MAX_PORCIONES - 1);
+      ruedaP = mezclar(resto.concat([entradasPremio[kPremio]]));
+      kRueda = ruedaP.indexOf(entradasPremio[kPremio]);
+      dibujar(gPremios, ruedaP);
+    }
+    const T_PREMIO = ruedaP ? 3100 : 600;            // cuándo se canta el premio
     const T_NOMBRE = T_PREMIO + 900;                 // pausa, y arranca la de nombres
     const DUR_NOMBRE = 5.4;                          // segundos de la rueda de nombres
 
-    if (premiosEnRueda) {
-      girarHasta(gPremios, entradasPremio.length, kPremio < 0 ? 0 : kPremio, 4, 3.0);
-      seguirTics(gPremios, entradasPremio.length, 3.0);
+    if (ruedaP) {
+      girarHasta(gPremios, ruedaP.length, kRueda, 4, 3.0);
+      seguirTics(gPremios, ruedaP.length, 3.0);
     }
 
     setTimeout(function () {
@@ -656,10 +672,8 @@ ruedas lo compartan: un solo id, referenciado desde las dos.
         + (t.valor ? ' <span style="color:var(--suave);font-weight:400">' + formatearIsk(t.valor) + "</span>" : "");
       // Sellado al cantarlo, no al acabar la tirada: asi el sello cae con el
       // anuncio y ya esta puesto antes de que nadie pueda volver a girar.
-      if (premiosEnRueda && kPremio >= 0) {
-        entradasPremio[kPremio].dado = true;
-        dibujar(gPremios, entradasPremio);
-      }
+      if (kPremio >= 0) entradasPremio[kPremio].dado = true;
+      if (ruedaP) dibujar(gPremios, ruedaP);
     }, T_PREMIO);
 
     setTimeout(function () {

@@ -6643,7 +6643,7 @@ def gift_sorteo_accion(request, pk):
             gordo = a.items.order_by("-valor_linea").first()
             RafflePrize.objects.create(
                 raffle=r, origen=RafflePrize.ORIGEN_APORTACION, contribution=a,
-                descripcion=f"Regalo de {a.main_name or a.donante_name}",
+                descripcion=motor.nombre_regalo(a),
                 valor=a.valor_final, donante_name=a.main_name or a.donante_name,
                 type_id=(gordo.type_id if gordo else None),
                 orden=(r.prizes.count() + 1))
@@ -6913,6 +6913,7 @@ def gift_ruleta(request, pk):
             "premio": d.prize.etiqueta,
             "valor": float(d.prize.valor or 0),
             "premio_type_id": d.prize.type_id,
+            "donante": d.prize.donante_name or "",
             "ganador": d.entrant.main_name or str(d.entrant.main_char_id),
             "ganador_id": d.entrant.main_char_id,
             "manual": d.entrant.origen == "manual",

@@ -3,6 +3,16 @@
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 Versionado semántico, con el `0.x` indicando que la API interna puede moverse.
 
+## [0.77.0] — 2026-12-10
+
+### Cambiado
+
+- Sorteos: el premio se llama por su objeto principal («Naglfar fiteada y 23
+  más», «500× PLEX») en vez de «Regalo de X», en la bolsa y en la ruleta.
+- Ruleta: el foco del ganador dice de quién era el regalo.
+- Ruleta: con más de 12 premios, la rueda de premios ya no se queda quieta:
+  cada tirada pinta 12 porciones (el que toca y 11 de los que quedan) y gira.
+
 ## [0.76.0] — 2026-12-10
 
 ### Añadido
