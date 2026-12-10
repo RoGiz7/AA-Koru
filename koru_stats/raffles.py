@@ -214,6 +214,11 @@ def cerrar(raffle):
         raise ValueError("No hay premios")
     if getattr(raffle, "reparto_completo", False):
         n, m = raffle.entrants.count(), raffle.prizes.count()
+        # ★ (0.79.1) Uno por persona: con más premios que nombres a alguien le
+        # tocaban dos. Se para aquí, antes de publicar nada.
+        if m > n:
+            raise ValueError(f"Hay {m} premios para {n} nombres y cada persona se lleva UNO. Pulsa "
+                             f"«Bolsa equilibrada» para juntarlos en {n} lotes, o quita premios.")
         falta = faltan_regalos(n, m)
         if falta:
             # ★ Se para AQUÍ, antes de publicar la semilla: después ya no se
@@ -637,7 +642,17 @@ def bolsa_equilibrada(raffle, isk_fondo=0, plex_fondo=0):
             sueltos.append({"n": i.type_name or str(i.type_id), "q": int(i.quantity or 0),
                             "v": float(i.valor_linea or 0) * escala, "tid": i.type_id, "a": a})
 
-    k = max(nombres, len(naves))
+    # ★ (0.79.1) UN PREMIO POR PERSONA. Tantos lotes como nombres (menos los
+    # exclusivos, que ya son premio de alguien). Si hay más naves que lotes,
+    # las más caras abren lote y las demás se reparten como un objeto más.
+    exclusivos = raffle.prizes.filter(origen=RafflePrize.ORIGEN_EXCLUSIVO).count()
+    k = max(1, nombres - exclusivos)
+    naves.sort(key=lambda nv: -sum(c["v"] for c in nv["contenido"]))
+    for nv in naves[k:]:
+        sueltos.append({"n": nv["nave"].type_name, "q": 1, "v": sum(c["v"] for c in nv["contenido"]),
+                        "tid": nv["nave"].type_id, "a": nv["a"], "entero": True,
+                        "lineas": nv["contenido"]})
+    naves = naves[:k]
     total_obj = sum(sum(c["v"] for c in nv["contenido"]) for nv in naves) + sum(s["v"] for s in sueltos)
     media = (total_obj + isk_contratos) / k if k else 0
 
@@ -671,7 +686,10 @@ def bolsa_equilibrada(raffle, isk_fondo=0, plex_fondo=0):
         cerca = [x for x in lotes if tot(x) <= flojo + media * .15]
         suyos = [x for x in cerca if p["a"].main_char_id in x["dons"]]
         l = min(suyos or cerca, key=tot)
-        l["contenido"].append({"n": p["n"], "q": p["q"], "v": p["v"], "tid": p["tid"]})
+        if p.get("lineas"):
+            l["contenido"].extend(dict(x) for x in p["lineas"])    # nave sobrante con su fiteo
+        else:
+            l["contenido"].append({"n": p["n"], "q": p["q"], "v": p["v"], "tid": p["tid"]})
         l["obj"] += p["v"]
         l["aps"].add(p["a"].pk)
         l["dons"].add(p["a"].main_char_id)

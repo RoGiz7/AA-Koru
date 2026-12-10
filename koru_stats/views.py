@@ -6683,6 +6683,11 @@ def gift_sorteo_accion(request, pk):
                     request,
                     f"Faltan {nombres - regalos} regalo(s) para que todos reciban: "
                     "mete premios exclusivos o lotes del fondo.")
+            elif r.reparto_completo and regalos > nombres:
+                messages.warning(
+                    request,
+                    f"Hay {regalos} regalos para {nombres} nombres y cada uno se lleva uno: "
+                    f"pulsa «Bolsa equilibrada» para juntarlos en {nombres} lotes.")
 
         elif accion == "premio_quitar":
             p = RafflePrize.objects.filter(pk=request.POST.get("premio"), raffle=r).first()

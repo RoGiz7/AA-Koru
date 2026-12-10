@@ -3,6 +3,15 @@
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 Versionado semántico, con el `0.x` indicando que la API interna puede moverse.
 
+## [0.79.1] — 2026-12-10
+
+### Corregido
+
+- Sorteos: a una persona le podían tocar dos premios. Ahora es **uno por
+  persona**: la bolsa equilibrada hace tantos lotes como nombres (si sobran
+  naves, un lote lleva dos) y, con reparto completo, no se puede cerrar con más
+  premios que nombres.
+
 ## [0.79.0] — 2026-12-10
 
 ### Añadido
