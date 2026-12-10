@@ -23,6 +23,7 @@ _MOTIVOS_PRECIO = {
     "bpc":           "copia de blueprint",
     "blueprint":     "blueprint",
     "skin":          "SKIN",
+    "ropa":          "ropa",
     "sin_ordenes":   "sin mercado en Jita",
     "sin_precio":    "sin precio en Jita",
     "volumen_corto": "poco volumen en Jita",

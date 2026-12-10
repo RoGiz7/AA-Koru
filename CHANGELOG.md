@@ -3,6 +3,16 @@
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 Versionado semántico, con el `0.x` indicando que la API interna puede moverse.
 
+## [0.79.2] — 2026-12-10
+
+### Corregido
+
+- Regalos: la ropa (categoría Apparel) ya no se valora a la media de ESI. Una
+  Men's Kaalakiota Crew Jacket salía a 4.900 M e inflaba la aportación y el
+  lote donde caía. Ahora queda «sin precio fiable (ropa)», a mano.
+- Sorteos: la cabecera ya no dice que con más premios que nombres a alguien le
+  tocan dos; avisa de que hay que equilibrar la bolsa.
+
 ## [0.79.1] — 2026-12-10
 
 ### Corregido

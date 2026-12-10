@@ -44,7 +44,7 @@
                 {% if m < n %}
                   <div class="alert alert-danger py-1 px-2 small mb-0 mt-1">⚠ {{ n }} nombres y {{ m }} regalos: faltan regalos para que todos reciban. No se podrá cerrar así.</div>
                 {% elif m > n %}
-                  <div class="alert alert-info py-1 px-2 small mb-0 mt-1">{{ n }} nombres y {{ m }} regalos: todos reciben uno y a algunos, al azar, les toca más de uno.</div>
+                  <div class="alert alert-warning py-1 px-2 small mb-0 mt-1">⚠ {{ n }} nombres y {{ m }} premios: cada persona se lleva uno. Pulsa «Bolsa equilibrada» para juntarlos en {{ n }} lotes; así no se podrá cerrar.</div>
                 {% else %}
                   <div class="small text-success mt-1">✓ {{ n }} nombres y {{ m }} regalos: uno para cada uno.</div>
                 {% endif %}

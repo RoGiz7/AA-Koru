@@ -3181,6 +3181,7 @@ def rebuild_moon_tax_ledger(period=None):
 JITA_STATION_ID = 60003760          # Jita IV - Moon 4 - Caldari Navy Assembly Plant
 CATEGORIA_BLUEPRINT = 9
 CATEGORIA_SKIN = 91       # SDE: SKINs — siempre a mano, como pide el CEO
+CATEGORIA_ROPA = 30       # SDE: Apparel — la media de ESI de la ropa es un disparate
 # Lo que puede ir fiteado en una nave: módulos (y rigs), munición, drones,
 # subsistemas y cazas.
 CATEGORIAS_FITEO = {7, 8, 18, 32, 87}
@@ -3303,12 +3304,16 @@ def _valorar_item(campaign, tid, cantidad, es_bpc, categoria, mercado, average_p
     # naves; los Dark Blood y compañía se quedaban en «valorar a mano». Sin
     # media de ESI (abisales, caducados, SKINs) sigue siendo a mano.
     def _o_media(motivo, precio=None, fuente=""):
-        if categoria != CATEGORIA_SKIN and average_price and float(average_price) > 0:
+        if categoria not in (CATEGORIA_SKIN, CATEGORIA_ROPA) and average_price and float(average_price) > 0:
             return (float(average_price), "media_esi", False, "")
         return (precio, fuente, True, motivo)
 
     if categoria == CATEGORIA_SKIN:
         return (None, "", True, "skin")
+    # ⚠ (0.79.2) Una Men's Kaalakiota Crew Jacket salía a 4.900 M «media de
+    # ESI»: la ropa casi no se vende y su media la hacen cuatro ventas raras.
+    if categoria == CATEGORIA_ROPA:
+        return (None, "", True, "ropa")
 
     m = mercado.get(int(tid))
     if not m or not m.get("ordenes"):
