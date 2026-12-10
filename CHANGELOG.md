@@ -3,6 +3,23 @@
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 Versionado semántico, con el `0.x` indicando que la API interna puede moverse.
 
+## [0.73.0] — 2026-12-10
+
+### Añadido
+
+- Sorteos: **«Llenar la bolsa por rango»**. Mete en la bolsa los regalos de los
+  donantes que están en los rangos de esa ruleta (se mira el rango de quien
+  regala, el mismo cálculo que el roster). Solo añade lo que no está en
+  ninguna bolsa; lo hecho a mano se respeta. Avisa si faltan regalos para el
+  reparto completo.
+- Sorteos: botón único **«Sortear y abrir ruleta»**: sortea y va directo a la
+  ruleta sin pasar por la página de resultados.
+
+### Cambiado
+
+- Sorteos: la tabla de resultados sale **plegada**, para que no se vea si la
+  página del sorteo aparece en el directo.
+
 ## [0.72.0] — 2026-12-10
 
 ### Cambiado

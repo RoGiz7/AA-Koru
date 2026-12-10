@@ -416,6 +416,68 @@ def preview_roster(campaign, spec=None):
     return out
 
 
+def _rango_de(valor, tiers):
+    """El mismo cálculo que `preview_roster`: el último tramo cuyo umbral se alcanza."""
+    rango = None
+    for t in tiers:
+        if valor >= t.umbral_min:
+            rango = t
+    return rango.nombre if rango else ""
+
+
+def bolsa_por_rango(raffle):
+    """
+    Llena la bolsa con los regalos de los DONANTES de los rangos de esta ruleta.
+
+    ★ Se mira el rango de quien REGALA, no el valor de cada regalo suelto. Así
+    los regalos de la gente de «Alto» se reparten entre la gente de «Alto», y
+    salen las cuentas: cada donante del rango aporta al menos un regalo a la
+    bolsa de los suyos. Mirando el valor de cada regalo, quien manda tres de
+    400 M estaría en Estándar pero sus regalos irían a otra ruleta, y las
+    bolsas nunca cuadrarían con los nombres.
+
+    Solo AÑADE lo que no está ya en ninguna bolsa: se puede pulsar otra vez tras
+    validar más regalos, y lo que el CEO metió o quitó a mano se respeta.
+    Devuelve (añadidos, nombres, regalos_en_bolsa, rangos).
+    """
+    from .models import GiftContribution, Raffle, RafflePrize
+
+    if raffle.estado != Raffle.ESTADO_BORRADOR:
+        raise ValueError("La bolsa solo se toca en borrador")
+    rangos = set(raffle.entrants.exclude(rango_nombre="")
+                 .values_list("rango_nombre", flat=True))
+    if not rangos:
+        raise ValueError("Fija primero el roster: la bolsa sale de los rangos de quien juega")
+
+    campaign = raffle.campaign
+    tiers = list(campaign.tiers.order_by("orden"))
+    aportado = {}
+    for g in GiftContribution.que_cuentan(GiftContribution.objects.filter(campaign=campaign)):
+        if g.main_char_id:
+            aportado[g.main_char_id] = aportado.get(g.main_char_id, 0) + (g.valor_final or 0)
+
+    libres = (GiftContribution.que_cuentan(
+                  GiftContribution.objects.filter(campaign=campaign,
+                                                  origen=GiftContribution.ORIGEN_CONTRATO))
+              .filter(prize__isnull=True, main_char_id__isnull=False)
+              .order_by("-valor_estimado", "pk"))
+
+    orden = raffle.prizes.count()
+    anadidos = 0
+    for a in libres:
+        if _rango_de(aportado.get(a.main_char_id, 0), tiers) not in rangos:
+            continue
+        gordo = a.items.order_by("-valor_linea").first()
+        orden += 1
+        RafflePrize.objects.create(
+            raffle=raffle, origen=RafflePrize.ORIGEN_APORTACION, contribution=a,
+            descripcion=f"Regalo de {a.main_name or a.donante_name}",
+            valor=a.valor_final, donante_name=a.main_name or a.donante_name,
+            type_id=(gordo.type_id if gordo else None), orden=orden)
+        anadidos += 1
+    return anadidos, raffle.entrants.count(), raffle.prizes.count(), sorted(rangos)
+
+
 def fijar_roster(raffle, candidatos, usuario=None, reemplazar=True):
     """
     Escribe el roster. A partir de aqui no cambia aunque alguien aporte mas.

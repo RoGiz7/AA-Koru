@@ -6635,6 +6635,18 @@ def gift_sorteo_accion(request, pk):
                 orden=(r.prizes.count() + 1))
             messages.success(request, "Regalo añadido a la bolsa.")
 
+        elif accion == "bolsa_por_rango":
+            n, nombres, regalos, rangos = motor.bolsa_por_rango(r)
+            messages.success(
+                request,
+                f"{n} regalo(s) de donantes de {', '.join(rangos)} metidos en la bolsa: "
+                f"{regalos} regalos para {nombres} nombres.")
+            if r.reparto_completo and regalos < nombres:
+                messages.warning(
+                    request,
+                    f"Faltan {nombres - regalos} regalo(s) para que todos reciban: "
+                    "mete premios exclusivos o lotes del fondo.")
+
         elif accion == "premio_quitar":
             p = RafflePrize.objects.filter(pk=request.POST.get("premio"), raffle=r).first()
             if p:
@@ -6652,11 +6664,15 @@ def gift_sorteo_accion(request, pk):
             h = motor.cerrar(r)
             messages.success(request, f"Cerrado. Publica este hash ANTES de sortear: {h}")
 
-        elif accion == "sortear":
+        elif accion in ("sortear", "sortear_ruleta"):
             res, inc = motor.sortear(r)
             messages.success(request, f"Sorteado: {len(res)} premios repartidos.")
             for i in inc:
                 messages.warning(request, i)
+            # ★ (0.73) Un solo botón para el directo: sortea y va DIRECTO a la
+            # ruleta, sin pasar por la página que enseña los resultados.
+            if accion == "sortear_ruleta":
+                return redirect(reverse("koru_stats:gift_ruleta", args=[pk]))
 
         elif accion == "anular":
             motor.anular(r, request.user, (request.POST.get("motivo") or "").strip())

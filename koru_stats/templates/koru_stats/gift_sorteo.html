@@ -66,8 +66,9 @@
                 <span class="badge bg-warning text-dark">Cerrado</span>
                 <form method="post" action="{% url 'koru_stats:gift_sorteo_accion' r.pk %}">
                     {% csrf_token %}
-                    <button class="btn btn-success btn-sm" name="accion" value="sortear">
-                        <i class="fas fa-dice me-1"></i>2) Sortear
+                    <button class="btn btn-success btn-sm" name="accion" value="sortear_ruleta"
+                            title="Sortea en el servidor y abre la ruleta sin enseñar los resultados">
+                        <i class="fas fa-dharmachakra me-1"></i>2) Sortear y abrir ruleta
                     </button>
                 </form>
             {% elif r.estado == "sorteado" %}
@@ -109,7 +110,12 @@
 {# ---------------- Resultados ---------------- #}
 {% if draws %}
 <div class="card mb-4">
-    <div class="card-header"><strong>Resultado</strong></div>
+    {# ★ (0.73) Plegada SIEMPRE: esta página puede salir en el directo #}
+    <details>
+    <summary class="card-header" style="cursor:pointer">
+        <strong>Resultado</strong>
+        <span class="small text-muted ms-2">oculto para no reventar la sorpresa — pulsa para verlo</span>
+    </summary>
     <div class="card-body p-0">
         <table class="table table-sm mb-0">
             <thead><tr><th>#</th><th>Premio</th><th>Ganador</th><th class="text-end">Valor</th></tr></thead>
@@ -128,6 +134,7 @@
             </tbody>
         </table>
     </div>
+    </details>
 </div>
 
 {% if r.estado == "sorteado" %}
@@ -296,6 +303,18 @@
 
             {% if r.editable %}
             <div class="card-body border-bottom">
+                {# ★ (0.73) La vía normal: los regalos de los donantes de estos rangos #}
+                <form method="post" action="{% url 'koru_stats:gift_sorteo_accion' r.pk %}" class="mb-3">
+                    {% csrf_token %}
+                    <button class="btn btn-sm btn-primary" name="accion" value="bolsa_por_rango">
+                        <i class="fas fa-magic me-1"></i>Llenar la bolsa por rango
+                    </button>
+                    <div class="small text-muted mt-1">
+                        Mete los regalos de quien está en los rangos de esta ruleta. Solo añade lo
+                        que no está en ninguna bolsa; lo que quites o metas a mano se respeta.
+                    </div>
+                </form>
+
                 {# Premio exclusivo: no sale de ningun miembro, lo pone el CEO #}
                 <form method="post" action="{% url 'koru_stats:gift_sorteo_accion' r.pk %}" class="row g-2 mb-3">
                     {% csrf_token %}
