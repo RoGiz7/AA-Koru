@@ -227,9 +227,12 @@ def sincronizar(campaign):
                 f"[auto] el contrato quedo en «{estado_esi}»: vuelve a pendiente"
             caidas += 1
         elif estado_esi in STATUS_VIVOS_CERRADOS or c.get("date_accepted"):
-            if entrega.estado != E.ESTADO_ACEPTADO:
-                entrega.estado = E.ESTADO_ACEPTADO
+            # ★ (0.80) Aceptado ES entregado: el premio está en el hangar del
+            # ganador. Se cierra solo; ya no hace falta que nadie pulse «Cerrar».
+            if entrega.estado != E.ESTADO_CERRADO:
+                entrega.estado = E.ESTADO_CERRADO
                 entrega.aceptado_en = c.get("date_accepted") or c.get("date_completed") or ahora
+                entrega.cerrado_en = entrega.aceptado_en
                 aceptadas += 1
 
     from django.db import transaction
@@ -237,7 +240,7 @@ def sincronizar(campaign):
         for entrega in abiertas:
             entrega.save(update_fields=[
                 "estado", "contract_id", "contract_para", "emparejado_por",
-                "detectado_en", "aceptado_en", "nota", "updated_at"])
+                "detectado_en", "aceptado_en", "cerrado_en", "nota", "updated_at"])
 
     sueltos = [c for cid, c in por_id.items() if cid not in usados
                and cid not in {d.contract_id for d in abiertas if d.contract_id}]

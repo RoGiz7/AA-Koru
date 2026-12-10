@@ -1796,7 +1796,7 @@ class GiftDelivery(models.Model):
 
     @property
     def entregado(self):
-        return self.estado in (self.ESTADO_CERRADO, self.ESTADO_A_MANO)
+        return self.estado in (self.ESTADO_ACEPTADO, self.ESTADO_CERRADO, self.ESTADO_A_MANO)
 
 
 # ---------------------------------------------------------------------------

@@ -3,6 +3,21 @@
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 Versionado semántico, con el `0.x` indicando que la API interna puede moverse.
 
+## [0.80.0] — 2026-12-10
+
+### Cambiado
+
+- Entregas: cuando el ganador **acepta** el contrato, el premio queda
+  entregado solo (antes había que pulsar «Cerrar»). Lo entregado sale tachado.
+
+### Añadido
+
+- Mi aportación: **«Mis premios»**. El ganador ve qué le tocó, todo lo que
+  trae y en qué punto está: pendiente de envío (con el título del contrato),
+  contrato enviado («acéptalo en EVE») o entregado. Para no destripar el
+  directo, un premio solo aparece con el contrato ya puesto o pasado el día de
+  la fiesta.
+
 ## [0.79.2] — 2026-12-10
 
 ### Corregido

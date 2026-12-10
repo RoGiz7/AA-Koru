@@ -109,6 +109,48 @@
     </div>
     {% endif %}
 
+    {# ★ (0.80) Mis premios: solo con contrato puesto o pasada la fiesta #}
+    {% if g.premios %}
+    <div class="row mb-4">
+        <div class="col-12">
+            <div class="card">
+                <div class="card-header"><strong>🎁 Mis premios</strong></div>
+                <div class="card-body p-0">
+                    {% for p in g.premios %}
+                    <div class="d-flex gap-3 p-3 {% if not forloop.last %}border-bottom{% endif %}">
+                        {% if p.type_id %}
+                        <img src="https://images.evetech.net/types/{{ p.type_id }}/icon?size=64" alt=""
+                             style="width:56px;height:56px;border-radius:8px" onerror="this.style.display='none'">
+                        {% endif %}
+                        <div class="flex-grow-1">
+                            <div class="small text-muted">{{ p.ruleta }}</div>
+                            <div><strong style="font-size:1.1rem">{{ p.premio }}</strong>
+                                {% if p.valor %}<span class="text-muted">· {{ p.valor|rkisk }}</span>{% endif %}</div>
+                            {% if p.lineas|length > 1 %}
+                            <div class="small text-muted mt-1">
+                                {% for c in p.lineas %}{% if c.q > 1 %}{{ c.q|rknum }}× {% endif %}{{ c.n }}{% if c.tid is None %} {{ c.v|rkisk }}{% endif %}{% if not forloop.last %} · {% endif %}{% endfor %}
+                            </div>
+                            {% endif %}
+                            <div class="mt-2">
+                                {% if p.estado == "asignado" %}
+                                    <span class="badge bg-secondary">Pendiente de envío</span>
+                                    <span class="small text-muted ms-1">Sata te mandará un contrato titulado «{{ p.titulo }}».</span>
+                                {% elif p.estado == "detectado" %}
+                                    <span class="badge bg-info text-dark">Contrato enviado</span>
+                                    <span class="small ms-1">Tienes un contrato de Sata esperando en EVE: <strong>acéptalo</strong> para recibir tu premio.</span>
+                                {% else %}
+                                    <span class="badge bg-success">✓ Entregado</span>
+                                {% endif %}
+                            </div>
+                        </div>
+                    </div>
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+    </div>
+    {% endif %}
+
     {# Lo aportado #}
     <div class="row">
         <div class="col-12">

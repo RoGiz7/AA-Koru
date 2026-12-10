@@ -6183,7 +6183,48 @@ def _gift_mi_ctx(request):
         "pendiente_valorar": pendiente_valorar,
         "rango": rango, "siguiente": siguiente, "falta": falta, "progreso": progreso,
         "destinos": list(campaign.recipients.filter(is_active=True)),
+        "premios": _mis_premios(campaign, main.character_id),
     }
+
+
+def _mis_premios(campaign, main_id):
+    """
+    ★ (0.80) Lo que le ha tocado al piloto y en qué punto está la entrega.
+
+    ⚠ SIN DESTRIPAR: el sorteo se resuelve entero al pulsar «Sortear», antes de
+    girar en directo. Un premio solo se enseña cuando ya hay contrato puesto
+    (eso es después de la gala) o cuando el día de la fiesta ya ha pasado.
+    """
+    from django.utils import timezone
+    from .models import GiftDelivery, Raffle, RaffleDraw
+    E = GiftDelivery
+    pasado = bool(campaign.fecha_evento and timezone.localdate() > campaign.fecha_evento)
+    draws = (RaffleDraw.objects
+             .filter(raffle__campaign=campaign, raffle__estado=Raffle.ESTADO_SORTEADO,
+                     entrant__main_char_id=main_id)
+             .select_related("raffle", "prize", "prize__contribution")
+             .order_by("raffle__orden", "orden"))
+    salida = []
+    for d in draws:
+        entrega = GiftDelivery.objects.filter(draw=d).first()
+        estado = entrega.estado if entrega else E.ESTADO_ASIGNADO
+        if estado == E.ESTADO_ASIGNADO and not pasado:
+            continue
+        p = d.prize
+        if p.contenido:
+            lineas = p.contenido
+        elif p.contribution_id:
+            lineas = [{"n": i.type_name, "q": i.quantity, "v": float(i.valor_linea or 0), "tid": i.type_id}
+                      for i in p.contribution.items.all().order_by("-valor_linea")]
+            if p.contribution.reward:
+                lineas.append({"n": "ISK", "q": 0, "v": float(p.contribution.reward), "tid": None})
+        else:
+            lineas = []
+        salida.append({
+            "ruleta": d.raffle.nombre, "premio": p.etiqueta, "valor": p.valor, "type_id": p.type_id,
+            "lineas": lineas, "estado": estado, "titulo": f"Yoiul #{d.pk}",
+        })
+    return salida
 
 
 @login_required

@@ -9,6 +9,9 @@
 .stat-label { font-size: .72rem; text-transform: uppercase; letter-spacing: .05em; color: #6c757d; }
 .stat-big   { font-size: 1.5rem; font-weight: 700; line-height: 1.1; }
 .fila-entrega td { vertical-align: middle; }
+/* ★ (0.80) Lo entregado se tacha: la lista que importa es la de lo que falta */
+.fila-entrega.hecha td { opacity: .55; }
+.fila-entrega.hecha td:nth-child(2) { text-decoration: line-through; }
 .retrato-mini { width: 28px; height: 28px; border-radius: 50%; margin-right: .4rem; }
 .titulo-copia { font-family: monospace; font-size: .78rem; background: rgba(127,127,127,.15);
                 padding: .1rem .4rem; border-radius: 5px; cursor: pointer; }
@@ -56,7 +59,7 @@
     </div>
     <div class="col-6 col-md-3">
         <div class="card"><div class="card-body py-2">
-            <div class="stat-label">Aceptado, por cerrar</div>
+            <div class="stat-label">Aceptado (pendiente de revisar)</div>
             <div class="stat-big">{{ resumen.aceptado }}</div>
         </div></div>
     </div>
@@ -114,7 +117,7 @@ contrato, el emparejamiento es exacto y aquí no hay que tocar nada.
     </thead>
     <tbody>
     {% for f in filas %}
-        <tr class="fila-entrega">
+        <tr class="fila-entrega{% if f.entregado %} hecha{% endif %}">
             <td class="text-muted small">{{ f.draw.raffle.nombre }}</td>
             <td>
                 {{ f.draw.prize.etiqueta }}
@@ -139,7 +142,7 @@ contrato, el emparejamiento es exacto y aquí no hay que tocar nada.
                 {% elif f.estado == 'aceptado' %}
                     <span class="badge bg-warning text-dark">Aceptado</span>
                 {% elif f.estado == 'cerrado' %}
-                    <span class="badge bg-success">Cerrado</span>
+                    <span class="badge bg-success">✓ Entregado</span>
                 {% else %}
                     <span class="badge bg-success">A mano</span>
                 {% endif %}
