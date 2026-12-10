@@ -3,6 +3,29 @@
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 Versionado semántico, con el `0.x` indicando que la API interna puede moverse.
 
+## [0.71.0] — 2026-12-10
+
+### Corregido
+
+- **Una nave montada se tomaba por una copia de blueprint** y se mandaba a
+  valorar a mano (le pasó a una Nidhoggur). En los contratos, ESI marca con
+  -1 lo que va montado y con -2 las copias; Koru trataba cualquier negativo
+  como copia.
+
+### Cambiado
+
+- **Las naves se valoran a precio de Jita**, como pide la bitácora de la
+  fiesta. Los filtros de mercado poco líquido (spread, volumen, desvío) no se
+  aplican a los cascos: con ellos casi todas las naves, y todos los capitales,
+  acababan en «valorar a mano». Sin órdenes en Jita, sigue siendo manual.
+
+### Añadido
+
+- **Nave fiteada**: si el contrato trae una nave montada y módulos, munición,
+  drones, subsistemas o cazas, se marca «nave fiteada» y el valor es el
+  conjunto, casco más fiteo. ESI no dice qué va puesto y qué va suelto, así
+  que es «probablemente fiteada». Migración 0065.
+
 ## [0.63.0] — 2026-11-04
 
 ### Añadido

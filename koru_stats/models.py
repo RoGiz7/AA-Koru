@@ -1330,6 +1330,8 @@ class GiftContribution(models.Model):
     ubicacion_rara      = models.BooleanField(default=False)
     cobra_isk           = models.BooleanField(default=False, help_text="price o reward distintos de cero")
     sin_main            = models.BooleanField(default=False, help_text="El donante no resuelve a ningun main")
+    nave_fiteada        = models.BooleanField(
+        default=False, help_text="Nave montada con módulos en el mismo contrato: valor conjunto casco + fiteo")
     aviso               = models.CharField(max_length=250, blank=True, default="")
 
     # ★ Llego al PERSONAJE de alguien (el CEO), no a la corp. A esa persona le
@@ -1406,7 +1408,10 @@ class GiftContributionItem(models.Model):
     quantity     = models.BigIntegerField(default=0)
     group_id     = models.IntegerField(null=True, blank=True, db_index=True)
     category_id  = models.IntegerField(null=True, blank=True, db_index=True, help_text="9 = Blueprints")
-    es_bpc       = models.BooleanField(default=False, help_text="raw_quantity negativo = copia de blueprint")
+    es_bpc       = models.BooleanField(default=False, help_text="raw_quantity -2 = copia de blueprint")
+    # 0.71: nave MONTADA (raw_quantity -1 en una nave). Se valora a Jita como
+    # cualquier casco; lo que cambia es que el contrato puede traer su fiteo.
+    ensamblada   = models.BooleanField(default=False, help_text="Nave montada (no empaquetada)")
 
     precio_unitario = models.DecimalField(max_digits=22, decimal_places=2, null=True, blank=True)
     valor_linea     = models.DecimalField(max_digits=22, decimal_places=2, default=0)

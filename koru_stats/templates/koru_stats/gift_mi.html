@@ -162,6 +162,7 @@
                                 <td class="small ps-4">
                                     {{ i.type_name }} <span class="text-muted">×{{ i.quantity|rknum }}</span>
                                     {% if i.es_bpc %}<span class="badge bg-dark">BPC</span>{% endif %}
+                                    {% if i.ensamblada %}<span class="badge bg-danger">montada</span>{% endif %}
                                 </td>
                                 <td class="text-end small">
                                     {% if i.requiere_valoracion %}

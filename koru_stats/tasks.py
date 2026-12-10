@@ -3180,6 +3180,9 @@ def rebuild_moon_tax_ledger(period=None):
 
 JITA_STATION_ID = 60003760          # Jita IV - Moon 4 - Caldari Navy Assembly Plant
 CATEGORIA_BLUEPRINT = 9
+# Lo que puede ir fiteado en una nave: módulos (y rigs), munición, drones,
+# subsistemas y cazas.
+CATEGORIAS_FITEO = {7, 8, 18, 32, 87}
 
 
 def _fetch_jita_aggregates(type_ids):
@@ -3308,6 +3311,14 @@ def _valorar_item(campaign, tid, cantidad, es_bpc, categoria, mercado, average_p
 
     if not precio:
         return (None, "", True, "sin_precio")
+
+    # ★ NAVES: a precio de Jita, como pidió el CEO (bitácora de Navidad
+    # 2026). Los filtros de abajo están pensados para mercancía a granel; un
+    # casco —y más un capital— se vende de uno en uno, con un spread ancho y
+    # lejos de la media de ESI, y con ellos TODAS las naves acababan en
+    # «valorar a mano». Si no hay órdenes, ahí sí se valora a mano (arriba).
+    if categoria == CATEGORIA_NAVE:
+        return (precio, fuente, False, "")
 
     # El precio unitario no aguanta la cantidad regalada
     if m.get("volumen") is not None and cantidad > max(m["volumen"], 0):
@@ -3636,17 +3647,22 @@ def sync_gift_contributions(campaign_id=None):
             continue
         ph = ",".join(["%s"] * len(row_ids))
         with connection.cursor() as cursor:
-            # MIN(raw_quantity) < 0 delata que hay copia de blueprint
+            # ⚠ raw_quantity en ESI: -1 = objeto MONTADO (nave ensamblada,
+            # módulo fiteado, o un BPO original), -2 = COPIA de blueprint.
+            # Hasta la 0.70 se tomaba cualquier negativo por BPC, y una
+            # Nidhoggur montada acabó en «valorar a mano» por eso (04-11).
             cursor.execute(
-                "SELECT i.contract_id, i.type_name_id, SUM(i.quantity), MIN(i.raw_quantity) "
+                "SELECT i.contract_id, i.type_name_id, SUM(i.quantity), "
+                "SUM(CASE WHEN i.raw_quantity = -2 THEN 1 ELSE 0 END), "
+                "SUM(CASE WHEN i.raw_quantity = -1 THEN 1 ELSE 0 END) "
                 "FROM " + tabla_items + " i "
                 "WHERE i.contract_id IN (" + ph + ") AND i.is_included = 1 "
                 "GROUP BY i.contract_id, i.type_name_id",
                 row_ids,
             )
-            for rid, tid, qty, raw in cursor.fetchall():
+            for rid, tid, qty, n_copia, n_montado in cursor.fetchall():
                 items_por_contrato.setdefault((personal, rid), []).append(
-                    (int(tid or 0), int(qty or 0), int(raw) if raw is not None else None))
+                    (int(tid or 0), int(qty or 0), int(n_copia or 0), int(n_montado or 0)))
 
     # --- 2. Donaciones de ISK ----------------------------------------------
     dest_isk = [e for e in corp_ids if por_destino[e].acepta_isk]
@@ -3736,9 +3752,15 @@ def sync_gift_contributions(campaign_id=None):
             continue
 
         detalle, valor_total, hay_que_valorar = [], 0, False
-        for tid, qty, raw in items:
+        hay_nave_montada = hay_fiteo = False
+        for tid, qty, n_copia, n_montado in items:
             nombre, gid, cat = catalogo.get(tid, ("", None, None))
-            es_bpc = bool(raw is not None and raw < 0)
+            es_bpc = n_copia > 0
+            ensamblada = cat == CATEGORIA_NAVE and n_montado > 0
+            if ensamblada:
+                hay_nave_montada = True
+            if cat in CATEGORIAS_FITEO:
+                hay_fiteo = True
             precio, fuente, requiere, motivo = _valorar_item(
                 campaign, tid, qty, es_bpc, cat, mercado, averages.get(tid))
             linea = (precio or 0) * qty
@@ -3749,10 +3771,16 @@ def sync_gift_contributions(campaign_id=None):
             detalle.append({
                 "type_id": tid, "type_name": nombre, "quantity": qty,
                 "group_id": gid, "category_id": cat, "es_bpc": es_bpc,
+                "ensamblada": ensamblada,
                 "precio_unitario": precio, "valor_linea": linea,
                 "precio_fuente": fuente,
                 "requiere_valoracion": requiere, "motivo": motivo,
             })
+        # ★ ESI no dice qué módulos van PUESTOS en la nave y cuáles sueltos en
+        # el contrato: con una nave montada y módulos al lado, lo más probable
+        # es que sea una nave fiteada. Se valora todo junto (ya se suma así) y
+        # se marca para que el CEO lo vea de un vistazo.
+        nave_fiteada = hay_nave_montada and hay_fiteo
 
         # ⚠ Por Decimal: los precios pueden venir en float y la recompensa en
         # Decimal, y sumarlos tal cual revienta con TypeError.
@@ -3773,6 +3801,7 @@ def sync_gift_contributions(campaign_id=None):
         if hay_que_valorar:  avisos.append("hay items sin precio fiable")
         if ubicacion_rara:   avisos.append("entregado fuera de la ubicacion esperada")
         if cobra_isk:        avisos.append("el contrato pide ISK (price)")
+        if nave_fiteada:     avisos.append("nave montada con módulos: probablemente fiteada, valor conjunto casco + fiteo")
         if recompensa:       avisos.append("incluye %s ISK en el contrato" % f"{recompensa:,.0f}".replace(",", "."))
         if main_id is None:  avisos.append("el donante no resuelve a ningun main")
         if (c["contract_type"] or "") != "item_exchange":
@@ -3808,6 +3837,7 @@ def sync_gift_contributions(campaign_id=None):
                 "cobra_isk":      cobra_isk,
                 "sin_main":       main_id is None,
                 "personal":       es_personal,
+                "nave_fiteada":   nave_fiteada,
                 "aviso":          "; ".join(avisos)[:250],
             },
         )

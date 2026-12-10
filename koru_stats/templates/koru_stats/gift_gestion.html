@@ -145,6 +145,9 @@
                                     {% if a.personal %}
                                         <span class="badge bg-primary" title="Llegó a un personaje, no a la corp: no cuenta hasta validarlo"><i class="fas fa-user me-1"></i>personal</span>
                                     {% endif %}
+                                    {% if a.nave_fiteada %}
+                                        <span class="badge bg-danger" title="Nave montada con módulos en el mismo contrato: el valor es casco + fiteo"><i class="fas fa-rocket me-1"></i>nave fiteada</span>
+                                    {% endif %}
                                     <span class="text-muted small">{{ a.fecha|date:"d/m/Y H:i" }}</span>
                                 </div>
 
@@ -159,6 +162,7 @@
                                 <div class="item-row text-muted ms-2">
                                     {{ i.type_name }} ×{{ i.quantity|rknum }}
                                     {% if i.es_bpc %}<span class="badge bg-dark">BPC</span>{% endif %}
+                                    {% if i.ensamblada %}<span class="badge bg-danger">montada</span>{% endif %}
                                     —
                                     {% if i.requiere_valoracion %}
                                         <span class="marcado">sin precio fiable ({{ i.motivo }})</span>
