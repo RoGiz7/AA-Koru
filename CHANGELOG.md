@@ -3,6 +3,20 @@
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 Versionado semántico, con el `0.x` indicando que la API interna puede moverse.
 
+## [0.72.0] — 2026-12-10
+
+### Cambiado
+
+- Regalos: las **capitales** (Naglfar, Archon, Nidhoggur…) no pueden
+  entrar en highsec y no tienen órdenes en Jita. Ahora se valoran a la
+  **media de ESI**, con la fuente «media_esi» y un aviso, en vez de quedar en
+  0 «sin precio fiable». El director puede corregirlas a mano.
+- Regalos: **nave fiteada** también en contratos personales. corptools no
+  guarda `raw_quantity` en `corptools_contractitem`, así que ahí no se sabe si
+  la nave va montada: una nave con módulos en el mismo contrato se marca como
+  «posiblemente fiteada».
+- Las validadas sin valor a mano actualizan también el aviso al revalorarse.
+
 ## [0.71.1] — 2026-12-10
 
 ### Corregido

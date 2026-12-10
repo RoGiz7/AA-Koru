@@ -3298,6 +3298,12 @@ def _valorar_item(campaign, tid, cantidad, es_bpc, categoria, mercado, average_p
 
     m = mercado.get(int(tid))
     if not m or not m.get("ordenes"):
+        # ★ (0.72) Las capitales no pueden entrar en highsec: en Jita no hay
+        # órdenes y nunca las habrá. Para una NAVE se usa la media de ESI
+        # (todo New Eden), marcada como tal; el director la corrige a mano
+        # si no le vale.
+        if categoria == CATEGORIA_NAVE and average_price and float(average_price) > 0:
+            return (float(average_price), "media_esi", False, "")
         return (None, "", True, "sin_ordenes")
 
     sell = m.get("percentil") if campaign.usar_percentil else m.get("sell_min")
@@ -3654,15 +3660,20 @@ def sync_gift_contributions(campaign_id=None):
             cursor.execute(
                 "SELECT i.contract_id, i.type_name_id, SUM(i.quantity), "
                 "SUM(CASE WHEN i.raw_quantity = -2 THEN 1 ELSE 0 END), "
-                "SUM(CASE WHEN i.raw_quantity = -1 THEN 1 ELSE 0 END) "
+                "SUM(CASE WHEN i.raw_quantity = -1 THEN 1 ELSE 0 END), "
+                "SUM(CASE WHEN i.raw_quantity IS NULL THEN 1 ELSE 0 END) "
                 "FROM " + tabla_items + " i "
                 "WHERE i.contract_id IN (" + ph + ") AND i.is_included = 1 "
                 "GROUP BY i.contract_id, i.type_name_id",
                 row_ids,
             )
-            for rid, tid, qty, n_copia, n_montado in cursor.fetchall():
+            # ⚠ En corptools_contractitem (contratos PERSONALES) raw_quantity
+            # viene SIEMPRE vacío (2,1 M filas, medido el 2026-12-10): ahí no
+            # se sabe si una nave va montada.
+            for rid, tid, qty, n_copia, n_montado, n_sin_dato in cursor.fetchall():
                 items_por_contrato.setdefault((personal, rid), []).append(
-                    (int(tid or 0), int(qty or 0), int(n_copia or 0), int(n_montado or 0)))
+                    (int(tid or 0), int(qty or 0), int(n_copia or 0), int(n_montado or 0),
+                     int(n_sin_dato or 0)))
 
     # --- 2. Donaciones de ISK ----------------------------------------------
     dest_isk = [e for e in corp_ids if por_destino[e].acepta_isk]
@@ -3762,18 +3773,22 @@ def sync_gift_contributions(campaign_id=None):
             continue
 
         detalle, valor_total, hay_que_valorar = [], 0, False
-        hay_nave_montada = hay_fiteo = False
-        for tid, qty, n_copia, n_montado in items:
+        hay_nave_montada = hay_nave_sin_dato = hay_fiteo = hay_media_esi = False
+        for tid, qty, n_copia, n_montado, n_sin_dato in items:
             nombre, gid, cat = catalogo.get(tid, ("", None, None))
             es_bpc = n_copia > 0
             ensamblada = cat == CATEGORIA_NAVE and n_montado > 0
             if ensamblada:
                 hay_nave_montada = True
+            elif cat == CATEGORIA_NAVE and n_sin_dato > 0:
+                hay_nave_sin_dato = True
             if cat in CATEGORIAS_FITEO:
                 hay_fiteo = True
             precio, fuente, requiere, motivo = _valorar_item(
                 campaign, tid, qty, es_bpc, cat, mercado, averages.get(tid))
             linea = (precio or 0) * qty
+            if fuente == "media_esi":
+                hay_media_esi = True
             if requiere:
                 hay_que_valorar = True
             else:
@@ -3790,7 +3805,7 @@ def sync_gift_contributions(campaign_id=None):
         # el contrato: con una nave montada y módulos al lado, lo más probable
         # es que sea una nave fiteada. Se valora todo junto (ya se suma así) y
         # se marca para que el CEO lo vea de un vistazo.
-        nave_fiteada = hay_nave_montada and hay_fiteo
+        nave_fiteada = (hay_nave_montada or hay_nave_sin_dato) and hay_fiteo
 
         # ⚠ Por Decimal: los precios pueden venir en float y la recompensa en
         # Decimal, y sumarlos tal cual revienta con TypeError.
@@ -3811,7 +3826,12 @@ def sync_gift_contributions(campaign_id=None):
         if hay_que_valorar:  avisos.append("hay items sin precio fiable")
         if ubicacion_rara:   avisos.append("entregado fuera de la ubicacion esperada")
         if cobra_isk:        avisos.append("el contrato pide ISK (price)")
-        if nave_fiteada:     avisos.append("nave montada con módulos: probablemente fiteada, valor conjunto casco + fiteo")
+        if nave_fiteada and hay_nave_montada:
+            avisos.append("nave montada con módulos: probablemente fiteada, valor conjunto casco + fiteo")
+        elif nave_fiteada:
+            avisos.append("nave con módulos: posiblemente fiteada, valor conjunto casco + fiteo")
+        if hay_media_esi:
+            avisos.append("capital sin mercado en Jita: valorada a la media de ESI")
         if recompensa:       avisos.append("incluye %s ISK en el contrato" % f"{recompensa:,.0f}".replace(",", "."))
         if main_id is None:  avisos.append("el donante no resuelve a ningun main")
         if (c["contract_type"] or "") != "item_exchange":
@@ -3822,7 +3842,7 @@ def sync_gift_contributions(campaign_id=None):
             GiftContribution.objects.filter(campaign=campaign, fuente_key=fuente_key).update(
                 valor_estimado=valor_total, valor_fuente=campaign.precio_modo,
                 valor_consultado_en=timezone.now(), requiere_valoracion=hay_que_valorar,
-                nave_fiteada=nave_fiteada)
+                nave_fiteada=nave_fiteada, aviso="; ".join(avisos)[:250])
             obj = GiftContribution.objects.get(campaign=campaign, fuente_key=fuente_key)
             obj.items.all().delete()
             GiftContributionItem.objects.bulk_create(
