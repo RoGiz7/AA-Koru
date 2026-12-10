@@ -3,6 +3,13 @@
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 Versionado semántico, con el `0.x` indicando que la API interna puede moverse.
 
+## [0.75.1] — 2026-12-10
+
+### Corregido
+
+- Ruleta: el fondo de la pantalla del ganador ahora tapa las ruedas; con el
+  velo anterior se veían detrás y el texto del premio se leía mal.
+
 ## [0.75.0] — 2026-12-10
 
 ### Añadido
