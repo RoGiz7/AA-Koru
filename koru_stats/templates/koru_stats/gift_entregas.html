@@ -119,6 +119,11 @@ contrato, el emparejamiento es exacto y aquí no hay que tocar nada.
             <td>
                 {{ f.draw.prize.etiqueta }}
                 {% if f.draw.prize.valor %}<span class="text-muted small">{{ f.draw.prize.valor|rkisk }}</span>{% endif %}
+                {% if f.draw.prize.contenido %}
+                <div class="small text-muted">Meter en el contrato:
+                    {% for c in f.draw.prize.contenido %}{% if c.q > 1 %}{{ c.q }}× {% endif %}{{ c.n }}{% if c.tid is None %} {{ c.v|rkisk }}{% endif %}{% if not forloop.last %} · {% endif %}{% endfor %}
+                </div>
+                {% endif %}
             </td>
             <td>
                 <img class="retrato-mini" alt=""

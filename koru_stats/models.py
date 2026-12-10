@@ -1628,9 +1628,11 @@ class RafflePrize(models.Model):
     """
     ORIGEN_APORTACION = "aportacion"
     ORIGEN_EXCLUSIVO  = "exclusivo"
+    ORIGEN_LOTE       = "lote"
     ORIGENES = [
         (ORIGEN_APORTACION, "De una aportación"),
         (ORIGEN_EXCLUSIVO,  "Exclusivo (del CEO)"),
+        (ORIGEN_LOTE,       "Lote equilibrado"),
     ]
 
     raffle       = models.ForeignKey(Raffle, on_delete=models.CASCADE, related_name="prizes")
@@ -1642,6 +1644,17 @@ class RafflePrize(models.Model):
                                        help_text="Opcional en los exclusivos: enseñarlo invita a comparar")
     donante_name = models.CharField(max_length=100, blank=True, default="")
     orden        = models.PositiveIntegerField(default=0, help_text="Orden en que se sortea")
+
+    # ★ (0.79) LOTES EQUILIBRADOS. Un lote mezcla objetos de varios contratos:
+    # `contenido` dice qué lleva (lo que Sata mete en el contrato de entrega),
+    # `donantes` quién aportó algo dentro (a esos no les puede tocar) y
+    # `aportaciones` qué contratos quedan ocupados en esta bolsa.
+    contenido    = models.JSONField(default=list, blank=True,
+                                    help_text="Lote: [{n, q, v, tid}] — lo que hay que meter en el contrato")
+    donantes     = models.JSONField(default=list, blank=True,
+                                    help_text="Lote: mains que aportaron algo dentro; no les puede tocar")
+    aportaciones = models.ManyToManyField(GiftContribution, blank=True, related_name="lotes",
+                                          help_text="Lote: contratos cuyos objetos van aquí")
 
     # ★ EL FONDO. El ISK que aporta la gente NO es un premio: es un bote con el
     # que el CEO compra naves, y con el que el armador nivela los lotes. Este

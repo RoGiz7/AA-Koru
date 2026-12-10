@@ -47,6 +47,14 @@ def _tirada(semilla: str, prize_id, intento: int, n: int):
     return int(h, 16) % n, h
 
 
+def _es_suyo(p, main_char_id):
+    """¿Aportó esta persona algo a este premio? (un lote puede tener varios donantes)"""
+    m = int(main_char_id)
+    if p.get("donante_main_id") is not None and int(p["donante_main_id"]) == m:
+        return True
+    return m in {int(x) for x in (p.get("donantes") or [])}
+
+
 def sortear_core(entrants, prizes, semilla, *, ponderar=True,
                  excluir_propio=True, permitir_repetir=False):
     """
@@ -75,8 +83,7 @@ def sortear_core(entrants, prizes, semilla, *, ponderar=True,
             if not permitir_repetir and e["id"] in ganadores:
                 continue
             # Que no te toque lo que tu mismo aportaste
-            if excluir_propio and p.get("donante_main_id") is not None \
-                    and int(p["donante_main_id"]) == int(e["main_char_id"]):
+            if excluir_propio and _es_suyo(p, e["main_char_id"]):
                 continue
             candidatos.append(e)
 
@@ -142,9 +149,7 @@ def repartir_core(entrants, prizes, semilla, *, excluir_propio=True, intentos=50
         baraja = _permutar(base, semilla, f"reparto:{intento}")
         asignado = [baraja[k % n] for k in range(m)]
         if excluir_propio and any(
-                p.get("donante_main_id") is not None
-                and int(p["donante_main_id"]) == int(asignado[k]["main_char_id"])
-                for k, p in enumerate(prem)):
+                _es_suyo(p, asignado[k]["main_char_id"]) for k, p in enumerate(prem)):
             continue
         h = hashlib.sha256(f"{semilla}:reparto:{intento}".encode("utf-8")).hexdigest()
         resultados = [{"prize_id": p["id"], "entrant_id": asignado[k]["id"], "orden": k, "hash": h}
@@ -186,7 +191,8 @@ def _payload(raffle):
         donante = None
         if p.contribution_id and p.contribution.main_char_id:
             donante = p.contribution.main_char_id
-        prizes.append({"id": p.id, "orden": p.orden, "donante_main_id": donante})
+        prizes.append({"id": p.id, "orden": p.orden, "donante_main_id": donante,
+                       "donantes": list(p.donantes or [])})
     return entrants, prizes
 
 
@@ -499,7 +505,7 @@ def bolsa_por_rango(raffle):
     libres = (GiftContribution.que_cuentan(
                   GiftContribution.objects.filter(campaign=campaign,
                                                   origen=GiftContribution.ORIGEN_CONTRATO))
-              .filter(prize__isnull=True, main_char_id__isnull=False)
+              .filter(prize__isnull=True, lotes__isnull=True, main_char_id__isnull=False)
               .order_by("-valor_estimado", "pk"))
 
     orden = raffle.prizes.count()
@@ -516,6 +522,230 @@ def bolsa_por_rango(raffle):
             type_id=(gordo.type_id if gordo else None), orden=orden)
         anadidos += 1
     return anadidos, raffle.entrants.count(), raffle.prizes.count(), sorted(rangos)
+
+
+def _inundar(lotes, cantidad, campo, techo=None):
+    """
+    Reparte `cantidad` de ISK subiendo primero los lotes más bajos, hasta
+    `techo` si lo hay. Devuelve lo usado. Es el nivelado «por inundación».
+    """
+    tot = lambda l: l["obj"] + l["isk_c"] + l["isk_f"]
+    usado = 0.0
+    for _ in range(10000):
+        resto = cantidad - usado
+        if resto < 1:
+            break
+        orden = sorted(lotes, key=tot)
+        bajo = tot(orden[0])
+        grupo = [l for l in orden if tot(l) <= bajo + 1]
+        sig = next((tot(l) for l in orden if tot(l) > bajo + 1), None)
+        meta = sig if sig is not None else float("inf")
+        if techo is not None:
+            meta = min(meta, techo)
+        if bajo >= meta - 1:
+            break
+        da = min((meta - bajo) * len(grupo), resto)
+        for l in grupo:
+            l[campo] += da / len(grupo)
+        usado += da
+    return usado
+
+
+def bolsa_equilibrada(raffle, isk_fondo=0, plex_fondo=0):
+    """
+    ★ (0.79) La bolsa de una ruleta, equilibrada y automática.
+
+    1. CADA NAVE ES UN PREMIO. Si el contrato venía fiteado, la nave se lleva
+       los módulos, munición y drones de ese contrato (su fiteo probable).
+    2. El resto de objetos de los contratos del rango se reparte para igualar:
+       de mayor a menor, cada uno al lote que va más flojo. Las pilas grandes
+       (1.000 PLEX) se parten para poder repartirlas.
+    3. NIVELADO: primero el ISK que venía dentro de los contratos (es regalo y
+       se reparte entero); luego, hasta la media, PLEX del fondo y por último
+       ISK del fondo, sin pasar de lo que se indique.
+
+    Sustituye lo que metió el automático (regalos sueltos y lotes); los
+    premios exclusivos se quedan. Los lotes no dicen «regalo de»: mezclan.
+    """
+    from .models import GiftContribution, KoruMarketPrice, Raffle, RafflePrize
+    from .tasks import CATEGORIAS_FITEO, _refresh_jita_prices, _valorar_item
+
+    if raffle.estado != Raffle.ESTADO_BORRADOR:
+        raise ValueError("La bolsa solo se toca en borrador")
+    rangos = set(raffle.entrants.exclude(rango_nombre="").values_list("rango_nombre", flat=True))
+    nombres = raffle.entrants.count()
+    if not rangos or not nombres:
+        raise ValueError("Fija primero el roster: la bolsa sale de los rangos de quien juega")
+
+    campaign = raffle.campaign
+    raffle.prizes.filter(origen__in=[RafflePrize.ORIGEN_APORTACION, RafflePrize.ORIGEN_LOTE]).delete()
+
+    tiers = list(campaign.tiers.order_by("orden"))
+    aportado = {}
+    for g in GiftContribution.que_cuentan(GiftContribution.objects.filter(campaign=campaign)):
+        if g.main_char_id:
+            aportado[g.main_char_id] = aportado.get(g.main_char_id, 0) + (g.valor_final or 0)
+    libres = [a for a in (GiftContribution.que_cuentan(
+                  GiftContribution.objects.filter(campaign=campaign,
+                                                  origen=GiftContribution.ORIGEN_CONTRATO))
+                  .filter(prize__isnull=True, lotes__isnull=True, main_char_id__isnull=False)
+                  .prefetch_related("items"))
+              if _rango_de(aportado.get(a.main_char_id, 0), tiers) in rangos]
+    if not libres:
+        raise ValueError("No hay regalos libres de estos rangos (¿están en otra bolsa o sin validar?)")
+
+    # --- 1. Piezas -----------------------------------------------------------
+    naves, sueltos, isk_contratos = [], [], 0.0
+    origen_isk = []                       # contratos que solo aportan ISK
+    for a in libres:
+        items = list(a.items.all())
+        rec = float(a.reward or 0)
+        suma = sum(float(i.valor_linea or 0) for i in items)
+        escala = 1.0
+        if a.valor_ajustado is not None:
+            objetivo = max(float(a.valor_ajustado) - rec, 0.0)
+            if suma > 0:
+                escala = objetivo / suma
+            elif items:
+                # Valor a mano sin precio por objeto: el contrato va entero
+                g = objeto_gordo(a)
+                sueltos.append({"n": nombre_regalo(a), "q": 1, "v": objetivo,
+                                "tid": g.type_id if g else None, "a": a, "entero": True})
+                items = []
+        isk_contratos += rec
+        if rec and not items:
+            origen_isk.append(a)
+        barcos = sorted([i for i in items if i.category_id == 6],
+                        key=lambda i: -float(i.valor_linea or 0))
+        fit = ([i for i in items if i.category_id in CATEGORIAS_FITEO]
+               if (a.nave_fiteada and barcos) else [])
+        for n_b, b in enumerate(barcos):
+            unit = float(b.valor_linea or 0) / max(int(b.quantity or 1), 1) * escala
+            for copia in range(max(int(b.quantity or 1), 1)):
+                lleva_fit = fit if (n_b == 0 and copia == 0) else []
+                naves.append({
+                    "nave": b, "a": a, "fiteada": bool(lleva_fit),
+                    "contenido": [{"n": b.type_name, "q": 1, "v": unit, "tid": b.type_id}] +
+                                 [{"n": i.type_name, "q": int(i.quantity or 0),
+                                   "v": float(i.valor_linea or 0) * escala, "tid": i.type_id}
+                                  for i in lleva_fit],
+                })
+        usados = {id(i) for i in barcos} | {id(i) for i in fit}
+        for i in items:
+            if id(i) in usados:
+                continue
+            sueltos.append({"n": i.type_name or str(i.type_id), "q": int(i.quantity or 0),
+                            "v": float(i.valor_linea or 0) * escala, "tid": i.type_id, "a": a})
+
+    k = max(nombres, len(naves))
+    total_obj = sum(sum(c["v"] for c in nv["contenido"]) for nv in naves) + sum(s["v"] for s in sueltos)
+    media = (total_obj + isk_contratos) / k if k else 0
+
+    # Pilas grandes en trozos: una pila de 5.000 M no se puede repartir entera
+    piezas = []
+    for s in sueltos:
+        if not s.get("entero") and s["q"] > 1 and media > 0 and s["v"] > media * .5:
+            trozo = max(1, int(s["q"] * (media * .5) / s["v"]))
+            quedan = s["q"]
+            while quedan > 0:
+                q = min(trozo, quedan)
+                piezas.append(dict(s, q=q, v=s["v"] * q / s["q"]))
+                quedan -= q
+        else:
+            piezas.append(s)
+
+    # --- 2. Lotes: las naves de semilla y los objetos de mayor a menor --------
+    lotes = [{"contenido": list(nv["contenido"]), "aps": {nv["a"].pk}, "dons": {nv["a"].main_char_id},
+              "obj": sum(c["v"] for c in nv["contenido"]), "isk_c": 0.0, "isk_f": 0.0, "plex_f": 0,
+              "nave": nv["nave"], "fiteada": nv["fiteada"]} for nv in naves]
+    while len(lotes) < k:
+        lotes.append({"contenido": [], "aps": set(), "dons": set(), "obj": 0.0,
+                      "isk_c": 0.0, "isk_f": 0.0, "plex_f": 0, "nave": None, "fiteada": False})
+    tot = lambda l: l["obj"] + l["isk_c"] + l["isk_f"]
+    for p in sorted(piezas, key=lambda x: -x["v"]):
+        # ⚠ Lo de un mismo donante, mejor junto: a quien aportó algo a un lote no
+        # le puede tocar ese lote, y si sus trozos se esparcen por todos, se
+        # queda sin ninguno posible. Entre los lotes casi igual de flojos, se
+        # prefiere el que ya lleva cosas suyas.
+        flojo = min(tot(x) for x in lotes)
+        cerca = [x for x in lotes if tot(x) <= flojo + media * .15]
+        suyos = [x for x in cerca if p["a"].main_char_id in x["dons"]]
+        l = min(suyos or cerca, key=tot)
+        l["contenido"].append({"n": p["n"], "q": p["q"], "v": p["v"], "tid": p["tid"]})
+        l["obj"] += p["v"]
+        l["aps"].add(p["a"].pk)
+        l["dons"].add(p["a"].main_char_id)
+
+    # --- 3. Nivelado ---------------------------------------------------------
+    _inundar(lotes, isk_contratos, "isk_c")            # el ISK donado, entero
+    objetivo = sum(tot(l) for l in lotes) / k if k else 0
+    plex_usado = 0
+    if plex_fondo and int(plex_fondo) > 0:
+        mercado = _refresh_jita_prices([44992])
+        kmp = KoruMarketPrice.objects.filter(type_id=44992).first()
+        precio, _, requiere, _ = _valorar_item(campaign, 44992, int(plex_fondo), False, 5, mercado,
+                                               kmp.average_price if kmp else None)
+        if not precio:
+            raise ValueError("No hay precio del PLEX en Jita ahora mismo: prueba sin PLEX del fondo")
+        trozo = max(1, int(objetivo * .1 / precio))
+        quedan = int(plex_fondo)
+        while quedan > 0:
+            l = min(lotes, key=tot)
+            if tot(l) >= objetivo:
+                break
+            q = min(trozo, quedan, max(1, int((objetivo - tot(l)) / precio)))
+            l["plex_f"] += q
+            l["obj"] += q * precio
+            quedan -= q
+            plex_usado += q
+        for l in lotes:
+            if l["plex_f"]:
+                l["contenido"].append({"n": "PLEX (del fondo)", "q": l["plex_f"],
+                                       "v": l["plex_f"] * precio, "tid": 44992})
+    isk_f_usado = _inundar(lotes, float(isk_fondo or 0), "isk_f", techo=objetivo) if isk_fondo else 0.0
+    faltaria = sum(max(0.0, objetivo - tot(l)) for l in lotes)
+
+    # Lo que solo aportó ISK también queda «usado» en esta bolsa
+    for a in origen_isk:
+        lotes[0]["aps"].add(a.pk)
+
+    # --- 4. Premios ----------------------------------------------------------
+    orden = raffle.prizes.count()
+    for l in sorted(lotes, key=lambda x: -tot(x)):
+        isk = round(l["isk_c"] + l["isk_f"], 2)
+        objetos = sorted(l["contenido"], key=lambda c: -c["v"])
+        if l["nave"] is not None:
+            objetos.remove(next(c for c in objetos if c["tid"] == l["nave"].type_id))
+            objetos.insert(0, {"n": l["nave"].type_name, "q": 1, "v": l["contenido"][0]["v"],
+                               "tid": l["nave"].type_id})
+        if objetos:
+            p0 = objetos[0]
+            nombre = (f"{p0['q']:,}× ".replace(",", ".") if p0["q"] > 1 else "") + p0["n"]
+            if l["fiteada"]:
+                nombre += " fiteada"
+            if len(objetos) > 1:
+                nombre += f" y {len(objetos) - 1} más"
+        else:
+            nombre = (f"{isk / 1e9:.2f} B ISK" if isk >= 1e9 else f"{isk / 1e6:.0f} M ISK").replace(".", ",")
+        contenido = [{"n": c["n"], "q": c["q"], "v": round(c["v"], 2), "tid": c["tid"]} for c in objetos]
+        if isk:
+            contenido.append({"n": "ISK", "q": 0, "v": isk, "tid": None})
+        orden += 1
+        premio = RafflePrize.objects.create(
+            raffle=raffle, origen=RafflePrize.ORIGEN_LOTE, descripcion=nombre[:200],
+            valor=round(tot(l), 2), isk_del_fondo=round(l["isk_f"], 2),
+            type_id=(objetos[0]["tid"] if objetos else None), orden=orden,
+            contenido=contenido, donantes=sorted(int(d) for d in l["dons"] if d))
+        if l["aps"]:
+            premio.aportaciones.set(list(l["aps"]))
+
+    totales = [tot(l) for l in lotes]
+    return {
+        "premios": k, "nombres": nombres, "naves": len(naves), "contratos": len(libres),
+        "media": sum(totales) / k if k else 0, "min": min(totales), "max": max(totales),
+        "isk_contratos": isk_contratos, "isk_fondo": isk_f_usado, "plex_fondo": plex_usado,
+        "faltaria": faltaria,
+    }
 
 
 def fijar_roster(raffle, candidatos, usuario=None, reemplazar=True):

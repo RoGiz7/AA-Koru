@@ -3,6 +3,18 @@
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 Versionado semántico, con el `0.x` indicando que la API interna puede moverse.
 
+## [0.79.0] — 2026-12-10
+
+### Añadido
+
+- Sorteos: **Bolsa equilibrada**. Cada nave es un premio (con su fiteo si el
+  contrato venía fiteado); el resto de objetos de los contratos del rango se
+  reparte para igualar los lotes, partiendo pilas grandes; el ISK de los
+  contratos nivela, y si se indica, PLEX e ISK del fondo completan hasta la
+  media. Dice cuánto haría falta para igualarlos del todo. Migración 0068.
+- Sorteos: en un lote no le puede tocar nada a quien aportó algo de dentro.
+- Entregas: los lotes dicen qué hay que meter en el contrato de entrega.
+
 ## [0.78.0] — 2026-12-10
 
 ### Corregido

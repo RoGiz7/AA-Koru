@@ -6513,7 +6513,7 @@ def gift_sorteo(request, pk):
     # Aportaciones que aun no son premio en ningun sorteo
     libres = (GiftContribution.que_cuentan(
                   GiftContribution.objects.filter(campaign=r.campaign, origen=GiftContribution.ORIGEN_CONTRATO))
-              .filter(prize__isnull=True)
+              .filter(prize__isnull=True, lotes__isnull=True)
               .order_by("-valor_estimado"))
 
     ok_verificado = None
@@ -6648,6 +6648,29 @@ def gift_sorteo_accion(request, pk):
                 type_id=(gordo.type_id if gordo else None),
                 orden=(r.prizes.count() + 1))
             messages.success(request, "Regalo añadido a la bolsa.")
+
+        elif accion == "bolsa_equilibrada":
+            def _num(txt):
+                txt = (txt or "").strip().replace(".", "").replace(",", ".")
+                return float(txt) if txt else 0.0
+            isk_f = _num(request.POST.get("isk_fondo"))
+            plex_f = int(_num(request.POST.get("plex_fondo")))
+            disponible = float(_fondo(r.campaign)["disponible"] or 0)
+            if isk_f > disponible:
+                raise ValueError(f"En el fondo quedan {disponible / 1e9:.2f} B: no se pueden poner {isk_f / 1e9:.2f} B")
+            res = motor.bolsa_equilibrada(r, isk_fondo=isk_f, plex_fondo=plex_f)
+            b = lambda v: f"{v / 1e9:.2f} B" if v >= 1e9 else f"{v / 1e6:.0f} M"
+            messages.success(
+                request,
+                f"Bolsa equilibrada: {res['premios']} premios para {res['nombres']} nombres "
+                f"({res['naves']} naves, {res['contratos']} contratos). Cada premio entre {b(res['min'])} y "
+                f"{b(res['max'])}, media {b(res['media'])}. ISK de los contratos repartido: "
+                f"{b(res['isk_contratos'])}; del fondo: {b(res['isk_fondo'])} ISK y {res['plex_fondo']} PLEX.")
+            if res["faltaria"] > 1e6:
+                messages.warning(
+                    request,
+                    f"Para dejar todos los premios en la media harían falta {b(res['faltaria'])} más del fondo. "
+                    "Las naves no se parten: un premio con una nave cara siempre va por encima.")
 
         elif accion == "bolsa_por_rango":
             n, nombres, regalos, rangos = motor.bolsa_por_rango(r)
@@ -6915,7 +6938,7 @@ def gift_ruleta(request, pk):
             "premio_type_id": d.prize.type_id,
             "donante": d.prize.donante_name or "",
             "_prize_pk": d.prize_id,
-            "de_la_casa": d.prize.origen != "aportacion",
+            "de_la_casa": d.prize.origen == "exclusivo",
             "ganador": d.entrant.main_name or str(d.entrant.main_char_id),
             "ganador_id": d.entrant.main_char_id,
             "manual": d.entrant.origen == "manual",
@@ -6956,7 +6979,10 @@ def gift_ruleta(request, pk):
     contenido = {}
     for p in lista:
         filas = []
-        if p.contribution_id:
+        if p.contenido:
+            filas = [{"n": c.get("n", ""), "q": int(c.get("q") or 0), "v": float(c.get("v") or 0),
+                      "tid": c.get("tid")} for c in p.contenido]
+        elif p.contribution_id:
             its = sorted(p.contribution.items.all(),
                          key=lambda i: (i.category_id != 6, -float(i.valor_linea or 0)))
             filas = [{"n": i.type_name or str(i.type_id), "q": int(i.quantity or 0),

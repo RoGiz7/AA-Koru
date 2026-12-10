@@ -332,6 +332,34 @@
                     </div>
                 </form>
 
+                {# ★ (0.79) La bolsa equilibrada #}
+                <form method="post" action="{% url 'koru_stats:gift_sorteo_accion' r.pk %}" class="mb-3">
+                    {% csrf_token %}
+                    <input type="hidden" name="accion" value="bolsa_equilibrada">
+                    <div class="row g-2">
+                        <div class="col-sm-5">
+                            <input type="text" name="isk_fondo" class="form-control form-control-sm"
+                                   placeholder="ISK del fondo, como mucho (opc.)">
+                        </div>
+                        <div class="col-sm-3">
+                            <input type="text" name="plex_fondo" class="form-control form-control-sm"
+                                   placeholder="PLEX del fondo">
+                        </div>
+                        <div class="col-sm-4">
+                            <button class="btn btn-sm btn-warning w-100"
+                                    onclick="return confirm('Se rehace la bolsa de esta ruleta en lotes equilibrados. Los premios exclusivos se quedan.')">
+                                <i class="fas fa-balance-scale me-1"></i>Bolsa equilibrada
+                            </button>
+                        </div>
+                    </div>
+                    <div class="small text-muted mt-1">
+                        Cada nave es un premio (con su fiteo si venía fiteada). El resto de objetos se
+                        reparte para igualar, el ISK de los contratos nivela y, si lo pones, el PLEX y el
+                        ISK del fondo completan hasta la media. Sustituye lo que había metido el
+                        automático; los exclusivos se quedan.
+                    </div>
+                </form>
+
                 {# Premio exclusivo: no sale de ningun miembro, lo pone el CEO #}
                 <form method="post" action="{% url 'koru_stats:gift_sorteo_accion' r.pk %}" class="row g-2 mb-3">
                     {% csrf_token %}
@@ -409,6 +437,9 @@
                         <td>
                             {{ p.etiqueta }}
                             {% if p.origen == "exclusivo" %}<span class="badge bg-danger">exclusivo</span>{% endif %}
+                            {% if p.origen == "lote" %}<span class="badge bg-warning text-dark">lote</span>
+                                <div class="small text-muted">{% for c in p.contenido %}{% if c.q > 1 %}{{ c.q }}× {% endif %}{{ c.n }}{% if c.tid is None %} {{ c.v|rkisk }}{% endif %}{% if not forloop.last %} · {% endif %}{% endfor %}</div>
+                            {% endif %}
                             {% if p.donante_name %}<div class="small text-muted">de {{ p.donante_name }}</div>{% endif %}
                             {% if p.isk_del_fondo %}<div class="small text-info">{{ p.isk_del_fondo|rkisk }} del fondo</div>{% endif %}
                         </td>
