@@ -3,6 +3,19 @@
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 Versionado semántico, con el `0.x` indicando que la API interna puede moverse.
 
+## [0.71.1] — 2026-12-10
+
+### Corregido
+
+- La 0.71.0 rompía la sincronización de regalos («too many values to
+  unpack»): no se detectaba ni revaloraba nada.
+
+### Cambiado
+
+- Las aportaciones **validadas sin valor puesto a mano** se revaloran con las
+  reglas actuales, sin cambiar su estado, el piloto al que se anotaron ni
+  quién las validó. Las que tienen valor a mano y las descartadas no se tocan.
+
 ## [0.71.0] — 2026-12-10
 
 ### Corregido

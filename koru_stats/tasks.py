@@ -3687,7 +3687,7 @@ def sync_gift_contributions(campaign_id=None):
         return 0
 
     # --- 3. Precios: UN lote con todo lo que aparece, deduplicado ----------
-    todos_tids = {t for items in items_por_contrato.values() for t, _, _ in items}
+    todos_tids = {it[0] for items in items_por_contrato.values() for it in items}
     catalogo = _item_catalogo(todos_tids)
     mercado = _refresh_jita_prices(todos_tids)
     averages = {}
@@ -3719,6 +3719,16 @@ def sync_gift_contributions(campaign_id=None):
                 estado__in=[GiftContribution.ESTADO_VALIDADA, GiftContribution.ESTADO_DESCARTADA])
         .values_list("fuente_key", flat=True)
     )
+    # ★ (0.71.1) Una validada SIN valor puesto a mano solo dijo «esto es de la
+    # fiesta», no «vale tanto»: si las reglas de valoración mejoran, su precio
+    # se rehace. El estado, el piloto al que se anotó y quién la validó NO se
+    # tocan. Con valor a mano, no se toca nada.
+    revalorar = set(
+        GiftContribution.objects
+        .filter(campaign=campaign, estado=GiftContribution.ESTADO_VALIDADA,
+                valor_ajustado__isnull=True)
+        .values_list("fuente_key", flat=True)
+    )
 
     def _aviso_personal(destino):
         quien = (destino.entity_name if destino else "") or "un personaje"
@@ -3727,7 +3737,7 @@ def sync_gift_contributions(campaign_id=None):
     # --- 5. Contratos -> aportaciones --------------------------------------
     for c in contratos:
         fuente_key = "c:%s" % int(c["contract_id"])
-        if fuente_key in cerradas:
+        if fuente_key in cerradas and fuente_key not in revalorar:
             continue
 
         es_personal = c["_personal"]
@@ -3806,6 +3816,19 @@ def sync_gift_contributions(campaign_id=None):
         if main_id is None:  avisos.append("el donante no resuelve a ningun main")
         if (c["contract_type"] or "") != "item_exchange":
             avisos.append("tipo de contrato %s" % c["contract_type"])
+
+        if fuente_key in revalorar:
+            # Solo el precio y lo que sale de él.
+            GiftContribution.objects.filter(campaign=campaign, fuente_key=fuente_key).update(
+                valor_estimado=valor_total, valor_fuente=campaign.precio_modo,
+                valor_consultado_en=timezone.now(), requiere_valoracion=hay_que_valorar,
+                nave_fiteada=nave_fiteada)
+            obj = GiftContribution.objects.get(campaign=campaign, fuente_key=fuente_key)
+            obj.items.all().delete()
+            GiftContributionItem.objects.bulk_create(
+                [GiftContributionItem(contribution=obj, **d) for d in detalle])
+            guardados += 1
+            continue
 
         obj, _ = GiftContribution.objects.update_or_create(
             campaign=campaign, fuente_key=fuente_key,
