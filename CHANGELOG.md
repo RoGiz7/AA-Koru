@@ -3,6 +3,29 @@
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 Versionado semántico, con el `0.x` indicando que la API interna puede moverse.
 
+## [0.75.0] — 2026-12-10
+
+### Añadido
+
+- Ruleta: **el ganador a pantalla completa** (retrato grande, nombre, render y
+  valor del premio, confeti y brillo). Espacio, clic o Esc para seguir.
+- Ruleta: **sonido** sintetizado en el navegador: un tic por porción que pasa
+  por la aguja, campanilla al salir el premio y fanfarria con el ganador.
+  Tecla M o el botón 🔊 para silenciar (se recuerda).
+- Ruleta: **pantalla final** con todos los ganadores al acabar el sorteo.
+
+### Cambiado
+
+- Ruleta: más suspense. Primero se canta el premio, pausa con «y es para…» y
+  la rueda de nombres frena despacio (5,4 s).
+- Ruleta: el sello de lo ya repartido es dorado con ✓ (el rojo se leía como
+  «prohibido»).
+
+### Corregido
+
+- Ruleta: con reparto completo, quien se lleva un segundo premio hacía parar
+  la rueda de nombres en la porción de otra persona.
+
 ## [0.74.0] — 2026-12-10
 
 ### Cambiado

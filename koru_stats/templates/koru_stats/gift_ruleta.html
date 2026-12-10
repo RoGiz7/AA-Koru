@@ -138,6 +138,50 @@
   .logo-corp { width: 48px; height: 48px; border-radius: 10px; border: 1px solid var(--borde); }
   @keyframes latido { 0%,100% { transform: scale(1); } 50% { transform: scale(1.06); } }
   .resultado.celebra { animation: latido .7s ease 2; }
+
+  /* ★ (0.75) EL MOMENTO DEL GANADOR, a pantalla completa. Por debajo de los
+     fuegos (z 5) para que el confeti caiga por encima de la tarjeta. */
+  #foco { position: fixed; inset: 0; z-index: 4; display: none; align-items: center;
+          justify-content: center; cursor: pointer;
+          background: radial-gradient(circle at 50% 45%, rgba(11,16,32,.55), rgba(5,8,18,.93) 70%);
+          backdrop-filter: blur(3px); }
+  #foco.ver { display: flex; animation: focoEntra .45s ease-out; }
+  @keyframes focoEntra { from { opacity: 0; } to { opacity: 1; } }
+  .foco-card { text-align: center; padding: 2rem 3rem; max-width: 96vw;
+               animation: focoSube .7s cubic-bezier(.2,1.4,.4,1); }
+  @keyframes focoSube { from { transform: scale(.55) translateY(40px); opacity: 0; }
+                        to   { transform: none; opacity: 1; } }
+  .foco-titulo { letter-spacing: .45em; text-transform: uppercase; color: var(--oro);
+                 font-size: clamp(.9rem, 2.4vh, 1.5rem); font-weight: 800; }
+  .foco-retrato { display: block; margin: 1.2rem auto 1rem; border-radius: 50%;
+                  width: clamp(150px, 30vh, 320px); height: clamp(150px, 30vh, 320px);
+                  border: 6px solid var(--oro); animation: brillo 2.4s ease-in-out infinite; }
+  @keyframes brillo {
+    0%,100% { box-shadow: 0 0 0 10px rgba(245,194,66,.15), 0 0 60px rgba(245,194,66,.45); }
+    50%     { box-shadow: 0 0 0 18px rgba(245,194,66,.06), 0 0 120px rgba(245,194,66,.75); }
+  }
+  .foco-nombre { font-size: clamp(2.2rem, 8.5vh, 6rem); font-weight: 900; line-height: 1.05;
+                 text-shadow: 0 4px 30px rgba(0,0,0,.65); word-break: break-word; }
+  .foco-se-lleva { color: var(--suave); margin: 1rem 0 .5rem; font-size: clamp(1rem, 2.6vh, 1.6rem); }
+  .foco-premio { display: inline-flex; align-items: center; gap: 1rem; text-align: left;
+                 background: rgba(20,28,51,.88); border: 1px solid var(--borde); border-radius: 18px;
+                 padding: .6rem 1.6rem .6rem .6rem; }
+  .foco-premio img { width: clamp(64px, 13vh, 128px); height: clamp(64px, 13vh, 128px); border-radius: 12px; }
+  .foco-premio .nom { font-size: clamp(1.3rem, 4.2vh, 2.8rem); font-weight: 800; color: var(--oro); }
+  .foco-premio .val { color: var(--suave); font-size: clamp(.9rem, 2.2vh, 1.4rem); }
+  .foco-pista { margin-top: 1.6rem; color: var(--suave); font-size: .85rem; opacity: .6; }
+  .final-titulo { font-size: clamp(2rem, 6.5vh, 4.4rem); font-weight: 900; color: var(--oro); margin-top: .4rem; }
+  .final-rejilla { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: .8rem;
+                   width: min(1200px, 90vw); max-height: 58vh; overflow-y: auto; margin: 1.5rem auto 0;
+                   text-align: left; }
+  .final-rejilla > div { display: flex; align-items: center; gap: .7rem; background: rgba(20,28,51,.88);
+                         border: 1px solid var(--borde); border-radius: 14px; padding: .5rem .8rem;
+                         animation: focoEntra .5s ease-out both; }
+  .final-rejilla img { width: 52px; height: 52px; border-radius: 50%; border: 2px solid var(--oro); flex: none; }
+  .final-rejilla b { display: block; font-size: 1.05rem; }
+  .final-rejilla small { color: var(--oro); font-size: .9rem; }
+  #sonido { background: transparent; border: 1px solid var(--borde); color: var(--suave);
+            padding: .55rem .9rem; font-size: 1.1rem; }
 </style>
 </head>
 <body>
@@ -213,8 +257,11 @@ ruedas lo compartan: un solo id, referenciado desde las dos.
 
 <div class="reparto" id="reparto"></div>
 
+<div id="foco" aria-live="assertive"><div class="foco-card" id="foco-card"></div></div>
+
 <footer>
   <button id="girar">Girar</button>
+  <button id="sonido" title="Sonido (tecla M)">🔊</button>
   <div class="hash">{% if r.semilla_hash %}hash {{ r.semilla_hash }}{% endif %}</div>
   <a href="{% url 'koru_stats:gift_sorteo' r.pk %}" class="salir">Salir</a>
 </footer>
@@ -297,17 +344,13 @@ ruedas lo compartan: un solo id, referenciado desde las dos.
       // ⚠ El ancho se FUERZA con textLength: "ENTREGADO" son nueve letras y en
       // una rueda de doce porciones no cabe de ninguna manera a su tamaño
       // natural. Mejor apretada y legible que recortada.
+      // ★ (0.75) Dorado y con ✓: el sello rojo con banda, en pequeño, se leía
+      // como un «prohibido» justo en el momento de cantar al ganador.
       const sello = dado
-        ? '<circle r="' + (lado / 2 - .6).toFixed(2) + '" fill="none" ' +
-          'stroke="#e11d48" stroke-width="1.4" opacity=".95"/>' +
-          '<g transform="rotate(-18)">' +
-          '<rect x="' + (-lado * .43).toFixed(2) + '" y="' + (-lado * .16).toFixed(2) + '" ' +
-          'width="' + (lado * .86).toFixed(2) + '" height="' + (lado * .32).toFixed(2) +
-          '" rx="' + (lado * .06).toFixed(2) + '" fill="#e11d48" opacity=".92"/>' +
-          '<text text-anchor="middle" dominant-baseline="central" fill="#fff" ' +
-          'font-size="' + (lado * .22).toFixed(2) + '" font-weight="800" ' +
-          'textLength="' + (lado * .78).toFixed(2) + '" lengthAdjust="spacingAndGlyphs"' +
-          '>ENTREGADO</text></g>'
+        ? '<circle r="' + (lado / 2 - .6).toFixed(2) + '" fill="rgba(245,194,66,.22)" ' +
+          'stroke="#f5c242" stroke-width="1.6"/>' +
+          '<text text-anchor="middle" dominant-baseline="central" fill="#f5c242" ' +
+          'font-size="' + (lado * .72).toFixed(2) + '" font-weight="900">✓</text>'
         : "";
 
       if (img || dado) {
@@ -387,9 +430,139 @@ ruedas lo compartan: un solo id, referenciado desde las dos.
   function pintarContador() {
     $("contador").textContent = indice + " de " + tiradas.length + " repartidos";
     const b = $("girar");
-    b.textContent = indice === 0 ? "Girar" : (indice >= tiradas.length ? "Se acabó" : "Siguiente");
-    b.disabled = indice >= tiradas.length;
+    b.textContent = indice === 0 ? "Girar" : (indice >= tiradas.length ? "Ver ganadores" : "Siguiente");
+    b.disabled = false;
   }
+
+  // ======================= SONIDO =======================
+  // ★ (0.75) Sintetizado en el navegador: ni ficheros que distribuir ni nada
+  // que bajar en mitad de la gala. El navegador solo deja sonar tras un gesto
+  // del usuario; el primer Espacio o clic en Girar lo es.
+  const Sonido = (function () {
+    let ctx = null, activo = true;
+    try { activo = localStorage.getItem("koru-ruleta-sonido") !== "off"; } catch (e) { /* sin almacén */ }
+    function ac() {
+      if (!ctx) {
+        const C = window.AudioContext || window.webkitAudioContext;
+        if (!C) return null;
+        ctx = new C();
+      }
+      if (ctx.state === "suspended") ctx.resume();
+      return ctx;
+    }
+    function tono(f, t0, dur, tipo, vol) {
+      const c = ac();
+      if (!c || !activo) return;
+      const o = c.createOscillator(), g = c.createGain();
+      o.type = tipo || "triangle";
+      o.frequency.value = f;
+      const t = c.currentTime + (t0 || 0);
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.exponentialRampToValueAtTime(vol || .2, t + .012);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+      o.connect(g); g.connect(c.destination);
+      o.start(t); o.stop(t + dur + .03);
+    }
+    return {
+      tic() { tono(1500, 0, .035, "square", .045); },
+      ding() { tono(1318.5, 0, .55, "sine", .22); tono(1975.5, .1, .7, "sine", .14); },
+      fanfarria() {
+        [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => tono(f, i * .11, .32, "triangle", .2));
+        tono(1046.5, .45, 1.2, "triangle", .22);
+        tono(1318.5, .45, 1.2, "sine", .12);
+        tono(1567.98, .45, 1.2, "sine", .1);
+      },
+      despertar() { ac(); },
+      alternar() {
+        activo = !activo;
+        try { localStorage.setItem("koru-ruleta-sonido", activo ? "on" : "off"); } catch (e) { /* nada */ }
+        return activo;
+      },
+      get activo() { return activo; },
+    };
+  })();
+
+  /** Un tic cada vez que una porción pasa por la aguja, leyendo el giro real. */
+  function seguirTics(g, n, segundos) {
+    const paso = 360 / n, fin = performance.now() + segundos * 1000 + 150;
+    let ultimo = null;
+    (function mirar() {
+      const m = new DOMMatrix(getComputedStyle(g).transform);
+      const ang = (Math.atan2(m.b, m.a) * 180 / Math.PI + 360) % 360;
+      const k = Math.floor(ang / paso);
+      if (ultimo !== null && k !== ultimo) Sonido.tic();
+      ultimo = k;
+      if (performance.now() < fin) requestAnimationFrame(mirar);
+    })();
+  }
+  function seguirTicsTira(segundos) {
+    const tira = $("tira"), fin = performance.now() + segundos * 1000 + 150;
+    let ultimo = null;
+    (function mirar() {
+      const k = Math.floor(-new DOMMatrix(getComputedStyle(tira).transform).f / ALTO);
+      if (ultimo !== null && k !== ultimo) Sonido.tic();
+      ultimo = k;
+      if (performance.now() < fin) requestAnimationFrame(mirar);
+    })();
+  }
+
+  // ======================= EL FOCO =======================
+  let focoAbierto = false, finalVisto = false;
+  const retratoGrande = (id) => "https://images.evetech.net/characters/" + id + "/portrait?size=512";
+
+  function abrirFoco(t) {
+    const render = t.premio_type_id
+      ? '<img src="https://images.evetech.net/types/' + t.premio_type_id +
+        '/render?size=256" alt="" onerror="this.remove()">'
+      : '<span style="font-size:3rem;padding:0 .4rem">🎁</span>';
+    $("foco-card").innerHTML =
+      '<div class="foco-titulo">¡Enhorabuena!</div>' +
+      '<img class="foco-retrato" src="' + retratoGrande(t.ganador_id) +
+        '" alt="" onerror="this.style.visibility=\'hidden\'">' +
+      '<div class="foco-nombre">' + escapar(t.ganador) + '</div>' +
+      '<div class="foco-se-lleva">se lleva</div>' +
+      '<div class="foco-premio">' + render + '<div><div class="nom">' + escapar(t.premio) + '</div>' +
+        (t.valor ? '<div class="val">' + formatearIsk(t.valor) + ' ISK</div>' : '') + '</div></div>' +
+      '<div class="foco-pista">Espacio para seguir</div>';
+    $("foco").classList.add("ver");
+    focoAbierto = true;
+    Sonido.fanfarria();
+    if (window.koruCelebrar) {
+      window.koruCelebrar($("foco-card"));
+      setTimeout(() => focoAbierto && window.koruCelebrar($("foco-card")), 1300);
+    }
+    const b = $("girar");
+    b.disabled = false;
+    b.textContent = "Continuar";
+  }
+
+  function cerrarFoco() {
+    $("foco").classList.remove("ver");
+    focoAbierto = false;
+    pintarContador();
+    if (indice >= tiradas.length && !finalVisto) setTimeout(mostrarFinal, 450);
+  }
+
+  /** El cierre del sorteo: todos los ganadores juntos, para la foto del directo. */
+  function mostrarFinal() {
+    finalVisto = true;
+    const filas = tiradas.map((t, i) =>
+      '<div style="animation-delay:' + (i * 70) + 'ms">' +
+      '<img src="https://images.evetech.net/characters/' + t.ganador_id +
+        '/portrait?size=128" alt="" onerror="this.style.visibility=\'hidden\'">' +
+      '<span><b>' + escapar(t.ganador) + '</b><small>' + escapar(t.premio) + '</small></span></div>'
+    ).join("");
+    $("foco-card").innerHTML =
+      '<div class="foco-titulo">' + escapar(document.querySelector(".sorteo").textContent) + '</div>' +
+      '<div class="final-titulo">¡Reparto completo!</div>' +
+      '<div class="final-rejilla">' + filas + '</div>' +
+      '<div class="foco-pista">Espacio para cerrar</div>';
+    $("foco").classList.add("ver");
+    focoAbierto = true;
+    Sonido.fanfarria();
+    if (window.koruCelebrar) window.koruCelebrar($("foco-card"));
+  }
+  $("foco").addEventListener("click", cerrarFoco);
 
   function mezclar(xs) {
     const a = xs.slice();
@@ -400,7 +573,7 @@ ruedas lo compartan: un solo id, referenciado desde las dos.
     return a;
   }
 
-  function girarTira(ganador) {
+  function girarTira(ganador, segundos) {
     const tira = $("tira");
     const pasos = Math.max(30, nombres.length * 2);
     const relleno = [];
@@ -412,12 +585,15 @@ ruedas lo compartan: un solo id, referenciado desde las dos.
     tira.style.transition = "none";
     tira.style.transform = "translateY(0)";
     void tira.offsetHeight;
-    tira.style.transition = "transform 4.4s cubic-bezier(.12,.72,.14,1)";
+    tira.style.transition = "transform " + (segundos || 4.4) + "s cubic-bezier(.12,.72,.14,1)";
     tira.style.transform = "translateY(" + (-(relleno.length - 1) * ALTO) + "px)";
   }
 
   function girar() {
-    if (girando || indice >= tiradas.length) return;
+    if (focoAbierto) { cerrarFoco(); return; }
+    if (girando) return;
+    if (indice >= tiradas.length) { mostrarFinal(); return; }
+    Sonido.despertar();
     girando = true;
     $("girar").disabled = true;
     $("res-premio").textContent = "";
@@ -426,23 +602,40 @@ ruedas lo compartan: un solo id, referenciado desde las dos.
 
     const t = tiradas[indice];
 
-    // Las dos ruedas arrancan juntas; la de premios para antes.
+    // ★ (0.75) Primero el premio; luego una pausa, y la rueda de nombres frena
+    // despacio. Las dos a la vez se comían el suspense.
     // ⚠ Dos premios pueden llamarse igual ("Lote 1" dos veces). Se busca el
     // primero que NO se haya repartido aun: con `indexOf` a secas la rueda
     // pararia siempre en la misma porcion y la segunda saldria ya sellada.
     const kPremio = entradasPremio.findIndex((e) => !e.dado && e.texto === t.premio);
-    const kNombre = nombres.findIndex((x, j) => x.id === t.ganador_id && !entradasNombre[j].dado);
+    let kNombre = nombres.findIndex((x, j) => x.id === t.ganador_id && !entradasNombre[j].dado);
+    // ⚠ Con reparto completo alguien puede llevarse un SEGUNDO premio: su
+    // porción ya está sellada, y sin esto la rueda paraba en la porción 0, que
+    // es otra persona.
+    if (kNombre < 0) kNombre = nombres.findIndex((x) => x.id === t.ganador_id);
+
+    const T_PREMIO = premiosEnRueda ? 3100 : 600;   // cuándo se canta el premio
+    const T_NOMBRE = T_PREMIO + 900;                 // pausa, y arranca la de nombres
+    const DUR_NOMBRE = 5.4;                          // segundos de la rueda de nombres
 
     if (premiosEnRueda) {
       girarHasta(gPremios, entradasPremio.length, kPremio < 0 ? 0 : kPremio, 4, 3.0);
-    }
-    if (nombresEnRueda) {
-      girarHasta(gNombres, nombres.length, kNombre < 0 ? 0 : kNombre, 6, 4.6);
-    } else {
-      girarTira(t.ganador);
+      seguirTics(gPremios, entradasPremio.length, 3.0);
     }
 
     setTimeout(function () {
+      $("res-nombre").innerHTML = '<span style="color:var(--suave);font-weight:400">y es para…</span>';
+      if (nombresEnRueda) {
+        girarHasta(gNombres, nombres.length, kNombre < 0 ? 0 : kNombre, 7, DUR_NOMBRE);
+        seguirTics(gNombres, nombres.length, DUR_NOMBRE);
+      } else {
+        girarTira(t.ganador, DUR_NOMBRE);
+        seguirTicsTira(DUR_NOMBRE);
+      }
+    }, T_NOMBRE);
+
+    setTimeout(function () {
+      Sonido.ding();
       $("res-premio").innerHTML =
         (t.premio_type_id
           ? '<img src="https://images.evetech.net/types/' + t.premio_type_id +
@@ -456,7 +649,7 @@ ruedas lo compartan: un solo id, referenciado desde las dos.
         entradasPremio[kPremio].dado = true;
         dibujar(gPremios, entradasPremio);
       }
-    }, 3100);
+    }, T_PREMIO);
 
     setTimeout(function () {
       $("res-nombre").innerHTML = escapar(t.ganador)
@@ -484,14 +677,24 @@ ruedas lo compartan: un solo id, referenciado desde las dos.
       indice += 1;
       girando = false;
       pintarContador();
-    }, 4800);
+      abrirFoco(t);
+    }, T_NOMBRE + DUR_NOMBRE * 1000 + 250);
   }
 
   $("girar").addEventListener("click", girar);
   // Espacio o Enter: el que presenta maneja el ritmo sin buscar el raton
   document.addEventListener("keydown", function (e) {
     if (e.code === "Space" || e.code === "Enter") { e.preventDefault(); girar(); }
+    if (e.code === "KeyM") $("sonido").click();
+    if (e.code === "Escape" && focoAbierto) cerrarFoco();
   });
+  // El botón del sonido no se queda con el foco: si no, el Espacio lo pulsaría
+  $("sonido").textContent = Sonido.activo ? "🔊" : "🔇";
+  $("sonido").addEventListener("click", function () {
+    $("sonido").textContent = Sonido.alternar() ? "🔊" : "🔇";
+    this.blur();
+  });
+  $("girar").addEventListener("mouseup", function () { this.blur(); });
 
   if (!nombresEnRueda) {
     $("tira").innerHTML = mezclar(nombres).slice(0, 6)
@@ -739,8 +942,8 @@ ruedas lo compartan: un solo id, referenciado desde las dos.
     })();
 
     // Tres estallidos escalonados, desde donde esta el ganador
-    window.koruCelebrar = function () {
-      const caja = $("res-nombre").getBoundingClientRect();
+    window.koruCelebrar = function (el) {
+      const caja = (el || $("res-nombre")).getBoundingClientRect();
       const x = caja.left + caja.width / 2 || ancho / 2;
       const y = caja.top || alto / 2;
       estallido(x, y);
