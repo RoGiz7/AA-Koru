@@ -416,6 +416,20 @@ def preview_roster(campaign, spec=None):
     return out
 
 
+def objeto_gordo(a):
+    """
+    El objeto que representa un regalo: la NAVE si la hay; si no, el de más valor.
+
+    ★ (0.78) Por valor a secas, un contrato con una Archon que tenía valor a
+    mano (sus líneas en 0) salía como «Men's Kaalakiota Crew Jacket y 23 más».
+    """
+    items = list(a.items.all())
+    if not items:
+        return None
+    return max(items, key=lambda i: (i.category_id == 6, float(i.valor_linea or 0),
+                                     float(i.precio_unitario or 0)))
+
+
 def nombre_regalo(a):
     """
     Lo que se canta en la ruleta: el objeto gordo del contrato, no «Regalo de X».
@@ -425,7 +439,7 @@ def nombre_regalo(a):
     23 más» se entiende desde el fondo de la sala. Quién lo regaló sigue en
     `donante_name` y sale en el foco del ganador.
     """
-    gordo = a.items.order_by("-valor_linea").first()
+    gordo = objeto_gordo(a)
     n = a.items.count()
     if gordo:
         base = gordo.type_name or "Regalo"
@@ -493,7 +507,7 @@ def bolsa_por_rango(raffle):
     for a in libres:
         if _rango_de(aportado.get(a.main_char_id, 0), tiers) not in rangos:
             continue
-        gordo = a.items.order_by("-valor_linea").first()
+        gordo = objeto_gordo(a)
         orden += 1
         RafflePrize.objects.create(
             raffle=raffle, origen=RafflePrize.ORIGEN_APORTACION, contribution=a,

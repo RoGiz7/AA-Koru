@@ -6640,7 +6640,7 @@ def gift_sorteo_accion(request, pk):
                 raise ValueError("Ese regalo ya está en otra bolsa")
             # La imagen sale del item mas valioso del contrato: es el que la
             # gente identifica con "ese regalo".
-            gordo = a.items.order_by("-valor_linea").first()
+            gordo = motor.objeto_gordo(a)
             RafflePrize.objects.create(
                 raffle=r, origen=RafflePrize.ORIGEN_APORTACION, contribution=a,
                 descripcion=motor.nombre_regalo(a),
@@ -6914,6 +6914,8 @@ def gift_ruleta(request, pk):
             "valor": float(d.prize.valor or 0),
             "premio_type_id": d.prize.type_id,
             "donante": d.prize.donante_name or "",
+            "_prize_pk": d.prize_id,
+            "de_la_casa": d.prize.origen != "aportacion",
             "ganador": d.entrant.main_name or str(d.entrant.main_char_id),
             "ganador_id": d.entrant.main_char_id,
             "manual": d.entrant.origen == "manual",
@@ -6926,8 +6928,47 @@ def gift_ruleta(request, pk):
     # una vez y el navegador hace un solo JSON.parse. Pasar la cadena obligaria
     # a parsear dos veces, que funciona pero es el tipo de cosa que se rompe
     # cuando alguien la toca dentro de seis meses.
-    premios = [{"etiqueta": p.etiqueta, "valor": float(p.valor or 0), "type_id": p.type_id}
-               for p in r.prizes.all().order_by("orden", "id")]
+    # ★ (0.78) EVE solo tiene «render» de naves, drones y estructuras. Para un
+    # módulo, un PLEX o una chaqueta, /render da 400 y la imagen salía rota:
+    # para esos se usa el icono. La categoría sale del SDE.
+    from .tasks import _item_catalogo
+    lista = list(r.prizes.all().order_by("orden", "id"))
+    try:
+        cats = {int(k): v[2] for k, v in _item_catalogo({p.type_id for p in lista if p.type_id}).items()}
+    except Exception:
+        cats = {}
+
+    def _img(tid, size):
+        if not tid:
+            return None
+        if cats.get(int(tid)) in (6, 18, 65):
+            return f"https://images.evetech.net/types/{tid}/render?size={size}"
+        return f"https://images.evetech.net/types/{tid}/icon?size=128"
+
+    premios = [{"etiqueta": p.etiqueta, "valor": float(p.valor or 0), "type_id": p.type_id,
+                "img": _img(p.type_id, 128),
+                # Al fondo solo naves: un icono de 64 px a 360 de ancho es un borrón
+                "fondo": (_img(p.type_id, 512) if cats.get(int(p.type_id or 0)) in (6, 18, 65) else None)}
+               for p in lista]
+    img_premio = {p.pk: _img(p.type_id, 256) for p in lista}
+    # ★ (0.78) Todo lo que trae el premio, para enseñarlo en el foco del ganador:
+    # la nave primero y luego por valor; el ISK del contrato, como una línea más.
+    contenido = {}
+    for p in lista:
+        filas = []
+        if p.contribution_id:
+            its = sorted(p.contribution.items.all(),
+                         key=lambda i: (i.category_id != 6, -float(i.valor_linea or 0)))
+            filas = [{"n": i.type_name or str(i.type_id), "q": int(i.quantity or 0),
+                      "v": float(i.valor_linea or 0), "tid": i.type_id} for i in its]
+            rec = float(p.contribution.reward or 0)
+            if rec:
+                filas.append({"n": "ISK en el contrato", "q": 0, "v": rec, "tid": None})
+        contenido[p.pk] = filas
+    for t_ in tiradas:
+        pk = t_.pop("_prize_pk", None)
+        t_["premio_img"] = img_premio.get(pk)
+        t_["contenido"] = contenido.get(pk, [])
 
     # El logo de la cabecera sale del destinatario de la campaña: ya esta
     # configurado ahi, asi que no hay un ajuste nuevo que nadie recuerde poner.

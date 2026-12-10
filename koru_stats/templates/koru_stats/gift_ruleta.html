@@ -180,8 +180,21 @@
   .foco-premio img { width: clamp(64px, 13vh, 128px); height: clamp(64px, 13vh, 128px); border-radius: 12px; }
   .foco-premio .nom { font-size: clamp(1.3rem, 4.2vh, 2.8rem); font-weight: 800; color: var(--oro); }
   .foco-premio .val { color: var(--suave); font-size: clamp(.9rem, 2.2vh, 1.4rem); }
-  .foco-de { margin-top: .7rem; color: var(--suave); font-size: clamp(.9rem, 2.2vh, 1.3rem); }
-  .foco-de b { color: var(--texto); }
+  /* ★ (0.78) Lo que trae el premio, objeto a objeto */
+  .foco-premio .de { color: var(--suave); font-size: clamp(.85rem, 2vh, 1.2rem); margin-top: .15rem; }
+  .foco-premio .de b { color: var(--texto); }
+  .foco-lista { margin: 1rem auto 0; width: min(1150px, 92vw); max-height: 30vh; overflow-y: auto;
+                display: grid; grid-template-columns: repeat(auto-fit, minmax(270px, 370px));
+                justify-content: center; gap: .3rem .9rem; text-align: left; }
+  .foco-lista > div { display: flex; align-items: center; gap: .5rem; font-size: clamp(.8rem, 1.8vh, 1.05rem);
+                      background: rgba(20,28,51,.75); border-radius: 8px; padding: .2rem .5rem; }
+  .foco-lista img { width: 28px; height: 28px; border-radius: 4px; flex: none; }
+  .foco-lista .isk { width: 28px; flex: none; font-size: .7rem; font-weight: 800; color: var(--oro); text-align: center; }
+  .foco-lista .n { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .foco-lista .v { color: var(--oro); white-space: nowrap; }
+  .foco-card.con-lista .foco-retrato { width: clamp(100px, 18vh, 210px); height: clamp(100px, 18vh, 210px);
+                                       margin: .6rem auto .5rem; }
+  .foco-card.con-lista .foco-nombre { font-size: clamp(1.8rem, 6vh, 4.4rem); }
   .foco-pista { margin-top: 1.6rem; color: var(--suave); font-size: .85rem; opacity: .6; }
   .final-titulo { font-size: clamp(2rem, 6.5vh, 4.4rem); font-weight: 900; color: var(--oro); margin-top: .4rem; }
   .final-rejilla { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: .8rem;
@@ -375,6 +388,7 @@ ruedas lo compartan: un solo id, referenciado desde las dos.
                   ? '<image href="' + img + '" x="' + (-lado / 2) + '" y="' + (-lado / 2) +
                     '" width="' + lado + '" height="' + lado +
                     '" clip-path="circle(' + (lado / 2) + 'px)" preserveAspectRatio="xMidYMid slice"' +
+                    ' onerror="this.remove()"' +
                     (dado ? ' filter="url(#f-apagado)" opacity=".45"' : "") + "/>"
                   : "") +
                 sello +
@@ -410,7 +424,7 @@ ruedas lo compartan: un solo id, referenciado desde las dos.
   const entradasPremio = premios.map((p) => ({
     texto: p.etiqueta,
     // El render de EVE cuando se pudo adivinar el type_id; si no, sin imagen
-    img: p.type_id ? ("https://images.evetech.net/types/" + p.type_id + "/render?size=128") : null,
+    img: p.img || null,
   }));
   const premiosEnRueda = entradasPremio.length <= MAX_PORCIONES;
   if (premiosEnRueda) {
@@ -423,13 +437,16 @@ ruedas lo compartan: un solo id, referenciado desde las dos.
 
   // --- Rueda (o tira) de nombres -------------------------------------------
   const gNombres = $("giro-nombres");
-  const nombresEnRueda = nombres.length <= MAX_PORCIONES && nombres.length > 1;
+  // ★ (0.78) Siempre rueda, con nombre y foto. Con más de 12, en cada tirada
+  // se pinta una de 12: quien gana y 11 más (primero los que aún no han ganado).
+  const nombresEnRueda = nombres.length > 1;
+  const muchosNombres = nombres.length > MAX_PORCIONES;
   const entradasNombre = nombres.map((x) => ({
     texto: x.nombre,
     img: "https://images.evetech.net/characters/" + x.id + "/portrait?size=64",
   }));
   if (nombresEnRueda) {
-    dibujar(gNombres, entradasNombre);
+    dibujar(gNombres, muchosNombres ? mezclar(entradasNombre).slice(0, MAX_PORCIONES) : entradasNombre);
   } else {
     // Demasiada gente para una rueda legible: tira vertical
     $("wrap-nombres").style.display = "none";
@@ -524,9 +541,10 @@ ruedas lo compartan: un solo id, referenciado desde las dos.
   const retratoGrande = (id) => "https://images.evetech.net/characters/" + id + "/portrait?size=512";
 
   function abrirFoco(t) {
-    const render = t.premio_type_id
-      ? '<img src="https://images.evetech.net/types/' + t.premio_type_id +
-        '/render?size=256" alt="" onerror="this.remove()">'
+    const lista = (t.contenido || []).length > 1;
+    $("foco-card").className = "foco-card" + (lista ? " con-lista" : "");
+    const render = t.premio_img
+      ? '<img src="' + t.premio_img + '" alt="" onerror="this.remove()">'
       : '<span style="font-size:3rem;padding:0 .4rem">🎁</span>';
     $("foco-card").innerHTML =
       '<div class="foco-titulo">¡Enhorabuena!</div>' +
@@ -535,8 +553,15 @@ ruedas lo compartan: un solo id, referenciado desde las dos.
       '<div class="foco-nombre">' + escapar(t.ganador) + '</div>' +
       '<div class="foco-se-lleva">se lleva</div>' +
       '<div class="foco-premio">' + render + '<div><div class="nom">' + escapar(t.premio) + '</div>' +
-        (t.valor ? '<div class="val">' + formatearIsk(t.valor) + ' ISK</div>' : '') + '</div></div>' +
-      (t.donante ? '<div class="foco-de">regalo de <b>' + escapar(t.donante) + '</b></div>' : '') +
+        (t.valor ? '<div class="val">' + formatearIsk(t.valor) + ' ISK</div>' : '') +
+        (t.donante && !t.de_la_casa ? '<div class="de">regalo de <b>' + escapar(t.donante) + '</b></div>'
+                                    : (t.de_la_casa ? '<div class="de">premio de la casa</div>' : '')) +
+        '</div></div>' +
+      (lista ? '<div class="foco-lista">' + t.contenido.map((c) =>
+        '<div>' + (c.tid ? '<img src="https://images.evetech.net/types/' + c.tid +
+          '/icon?size=64" alt="" onerror="this.remove()">' : '<span class="isk">ISK</span>') +
+        '<span class="n">' + (c.q > 1 ? c.q.toLocaleString("es-ES") + '× ' : '') + escapar(c.n) + '</span>' +
+        '<span class="v">' + (c.v ? formatearIsk(c.v) : '—') + '</span></div>').join('') + '</div>' : '') +
       '<div class="foco-pista">Espacio para seguir</div>';
     $("foco").classList.add("ver");
     focoAbierto = true;
@@ -560,6 +585,7 @@ ruedas lo compartan: un solo id, referenciado desde las dos.
   /** El cierre del sorteo: todos los ganadores juntos, para la foto del directo. */
   function mostrarFinal() {
     finalVisto = true;
+    $("foco-card").className = "foco-card";
     const filas = tiradas.map((t, i) =>
       '<div style="animation-delay:' + (i * 70) + 'ms">' +
       '<img src="https://images.evetech.net/characters/' + t.ganador_id +
@@ -631,7 +657,7 @@ ruedas lo compartan: un solo id, referenciado desde las dos.
     // ★ (0.77) Con más de 12 premios la rueda se quedaba quieta de adorno. Ahora
     // en cada tirada se pinta una rueda de 12 con el que toca y 11 de los que
     // quedan, y gira de verdad hasta el suyo.
-    let ruedaP = null, kRueda = -1;
+    let ruedaP = null, kRueda = -1, ruedaN = entradasNombre;
     if (premiosEnRueda) {
       ruedaP = entradasPremio; kRueda = kPremio < 0 ? 0 : kPremio;
     } else if (kPremio >= 0) {
@@ -653,8 +679,18 @@ ruedas lo compartan: un solo id, referenciado desde las dos.
     setTimeout(function () {
       $("res-nombre").innerHTML = '<span style="color:var(--suave);font-weight:400">y es para…</span>';
       if (nombresEnRueda) {
-        girarHasta(gNombres, nombres.length, kNombre < 0 ? 0 : kNombre, 7, DUR_NOMBRE);
-        seguirTics(gNombres, nombres.length, DUR_NOMBRE);
+        let kN = kNombre < 0 ? 0 : kNombre;
+        if (muchosNombres && kNombre >= 0) {
+          const otros = entradasNombre.filter((e, j) => j !== kNombre);
+          const resto = mezclar(otros.filter((e) => !e.dado))
+            .concat(mezclar(otros.filter((e) => e.dado)))
+            .slice(0, MAX_PORCIONES - 1);
+          ruedaN = mezclar(resto.concat([entradasNombre[kNombre]]));
+          kN = ruedaN.indexOf(entradasNombre[kNombre]);
+          dibujar(gNombres, ruedaN);
+        }
+        girarHasta(gNombres, ruedaN.length, kN, 7, DUR_NOMBRE);
+        seguirTics(gNombres, ruedaN.length, DUR_NOMBRE);
       } else {
         girarTira(t.ganador, DUR_NOMBRE);
         seguirTicsTira(DUR_NOMBRE);
@@ -664,9 +700,8 @@ ruedas lo compartan: un solo id, referenciado desde las dos.
     setTimeout(function () {
       Sonido.ding();
       $("res-premio").innerHTML =
-        (t.premio_type_id
-          ? '<img src="https://images.evetech.net/types/' + t.premio_type_id +
-            '/render?size=64" class="mini-render" onerror="this.style.display=\'none\'">'
+        (t.premio_img
+          ? '<img src="' + t.premio_img + '" class="mini-render" onerror="this.style.display=\'none\'">'
           : "")
         + escapar(t.premio)
         + (t.valor ? ' <span style="color:var(--suave);font-weight:400">' + formatearIsk(t.valor) + "</span>" : "");
@@ -692,7 +727,7 @@ ruedas lo compartan: un solo id, referenciado desde las dos.
 
       if (nombresEnRueda && kNombre >= 0) {
         entradasNombre[kNombre].dado = true;
-        dibujar(gNombres, entradasNombre);
+        dibujar(gNombres, ruedaN);
       }
 
       const chip = document.createElement("span");
@@ -925,8 +960,7 @@ ruedas lo compartan: un solo id, referenciado desde las dos.
       }
       nombres.forEach((n) => pozo.push({
         src: "https://images.evetech.net/characters/" + n.id + "/portrait?size=512", clase: "cara" }));
-      premios.forEach((p) => { if (p.type_id) pozo.push({
-        src: "https://images.evetech.net/types/" + p.type_id + "/render?size=512", clase: "nave" }); });
+      premios.forEach((p) => { if (p.fondo) pozo.push({ src: p.fondo, clase: "nave" }); });
       if (!pozo.length) return;
 
       // Barajado: en orden saldrian todos los retratos seguidos y luego todas

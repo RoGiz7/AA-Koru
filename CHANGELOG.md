@@ -3,6 +3,25 @@
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 Versionado semántico, con el `0.x` indicando que la API interna puede moverse.
 
+## [0.78.0] — 2026-12-10
+
+### Corregido
+
+- Ruleta: las imágenes de premios que no son naves (módulos, PLEX, ropa…)
+  salían rotas: EVE solo tiene «render» de naves, drones y estructuras. Para el
+  resto se usa el icono, y al fondo solo cruzan naves.
+- Sorteos: el premio lo representa la nave del contrato si la hay, no el
+  objeto de más valor en la tabla (una Archon con valor a mano salía como
+  «Men's Kaalakiota Crew Jacket y 23 más»).
+
+### Cambiado
+
+- Ruleta: el foco del ganador enseña TODO lo que trae el premio, objeto a
+  objeto, con icono, cantidad y valor (y el ISK del contrato), y de quién es
+  el regalo (o «premio de la casa»).
+- Ruleta: los nombres van siempre en rueda, con foto. Con más de 12, cada
+  tirada pinta una rueda de 12 con quien gana y 11 más.
+
 ## [0.77.0] — 2026-12-10
 
 ### Cambiado
